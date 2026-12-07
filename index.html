@@ -88,6 +88,12 @@
   .act button{white-space:nowrap;flex-shrink:0}
   .modal{position:fixed;inset:0;background:rgba(11,33,73,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
   footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}
+  .scanBtn{display:inline-flex;align-items:center;gap:6px}
+  #scanReader{width:100%;min-height:220px;background:#000;border-radius:8px;overflow:hidden}
+  #scanReader video{position:static!important;width:100%!important;height:auto!important;opacity:1!important}
+  .qrBox{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:6px}
+  .qrBox svg{width:150px;height:150px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px}
+  @media (max-width:700px){main{padding:16px 12px 40px}.card{padding:18px}.tabs button{padding:10px 10px}.findBox button,.filters button{flex:1}}
   @media (max-width:700px){.choices,.grid2{grid-template-columns:1fr}.tiles{grid-template-columns:1fr 1fr}}
   @media print{header,nav,.row,footer,.demo{display:none!important}body{background:#fff}.card{border:none}}
 </style>
@@ -174,6 +180,11 @@
 
 <!-- ================= IT ================= -->
 <section id="v-it" class="view hidden">
+  <div class="card narrow hidden" id="itLink">
+    <h2>IT staff</h2>
+    <p>The IT tools open in their own page, with your school staff Google account. Only IT staff with the Chromebook IT admin role can use them.</p>
+    <a id="itLinkA" target="_blank" rel="noopener"><button class="primary">Open IT Tools</button></a>
+  </div>
   <div class="card narrow hidden" id="itSetup">
     <h2>IT tools aren’t set up yet</h2>
     <p>This copy of the site doesn’t have its Google sign-in client ID and results sheet ID yet. Add them at the top of the page’s code (see the setup guide), or try the tools with sample data.</p>
@@ -208,6 +219,7 @@
         <label class="muted">Search student, asset or serial<input id="fSearch" autocomplete="off"></label>
         <label class="muted" style="max-width:180px">Result<select id="fResult"><option value="">All</option><option>FAIL</option><option>PASS</option></select></label>
         <label class="muted" style="max-width:180px">Run by<select id="fBy"><option value="">Everyone</option><option>Student</option><option>IT</option></select></label>
+        <button id="resScan" class="scanBtn" title="Scan an asset tag, serial barcode or QR code">Scan</button>
         <button id="refreshBtn">Refresh</button>
       </div>
       <p class="msg" id="resMsg"></p>
@@ -221,6 +233,7 @@
         <label class="muted" style="flex:1;margin:0">Find a Chromebook — serial number or asset ID
           <input id="findQ" autocomplete="off" placeholder="e.g. NXHQEAA0021234 or 004512"></label>
         <button id="findGo" class="primary">Find</button>
+        <button id="findScan" class="scanBtn" title="Scan an asset tag, serial barcode or QR code">Scan barcode / QR</button>
       </div>
       <p class="msg" id="adminMsg"></p>
       <div id="devPanel" class="card hidden" style="margin-top:14px">
@@ -275,6 +288,7 @@
         <label class="muted">Serial number<input id="lkSerial" autocomplete="off"></label>
       </div>
       <label class="muted">Link<input id="lkOut" readonly></label>
+      <div class="qrBox"><div id="lkQr"></div><div><p class="muted" style="margin-top:0">Stick this QR label on the Chromebook. Scanning it with <b>Scan barcode / QR</b> opens the Chromebook in Manage; opening it on a Chromebook starts the test with its numbers filled in.</p><button id="lkPrint">Print label</button></div></div>
       <h2 style="margin-top:20px">If something doesn’t work</h2>
       <ul class="muted">
         <li><b>“Your account isn’t allowed”</b>: your account needs the Chromebook IT admin role in Google Admin.</li>
@@ -308,6 +322,20 @@
 </section>
 </main>
 
+<!-- barcode / QR scanner -->
+<div id="scanModal" class="modal hidden">
+  <div class="card" style="max-width:520px;width:100%;margin:0">
+    <h2>Scan a barcode or QR code</h2>
+    <p class="muted" id="scanHint">Point the camera at the asset tag, the serial number barcode on the bottom of the Chromebook, or its QR label.</p>
+    <div id="scanReader"></div>
+    <p class="msg" id="scanMsg"></p>
+    <div class="row" style="justify-content:space-between">
+      <label class="muted" style="margin:0"><button type="button" id="scanPhotoBtn">Use a photo instead</button><input id="scanPhoto" type="file" accept="image/*" capture="environment" class="hidden"></label>
+      <button id="scanCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <!-- confirm dialog -->
 <div id="confirmModal" class="modal hidden">
   <div class="card" style="max-width:520px;width:100%;margin:0">
@@ -328,7 +356,10 @@ const CONFIG = {
   SCHOOL_DOMAIN: 'paulcharter.org',
   // The results web app (Apps Script → Deploy → Web app URL)
   RESULTS_URL: 'https://script.google.com/macros/s/AKfycbxJhs5XkPWk8mP3gM-Dq8I_jWNgYxD-4Ex4Z3TBWa7lmgdRRmICUz8fMVLAmaIDR_Df4g/exec',
-  // Google Cloud → OAuth client ID of type "Web application" (for the IT tools)
+  // IT Tools web app link (Apps Script, from the Chromebook IT Management sheet). When set, the IT staff
+  // button opens it, and the sign-in settings below are not needed.
+  IT_TOOLS_URL: 'PASTE_IT_TOOLS_WEB_APP_LINK_HERE',
+  // Only if you do not use the IT Tools web app: Google Cloud → OAuth client ID of type "Web application"
   OAUTH_CLIENT_ID: 'PASTE_WEB_CLIENT_ID_HERE.apps.googleusercontent.com',
   // The results sheet ID: the part of its address between /d/ and /edit
   SHEET_ID: 'PASTE_RESULTS_SHEET_ID_HERE',
@@ -571,7 +602,9 @@ const LOG_HEADERS = ['When', 'Action', 'Details', 'Result', 'Serial number', 'As
 let token = '', staffEmail = '', tokenClient = null, tokenWaiter = null, itStarted = false;
 let adminOus = [], device = null, results = [];
 
+const IT_TOOLS = /^https:\/\/script\.google\.com\//.test(CONFIG.IT_TOOLS_URL) ? CONFIG.IT_TOOLS_URL : '';
 function itEnter(){
+  if (IT_TOOLS && !DEMO){ $('itLinkA').href = IT_TOOLS; $('itLink').classList.remove('hidden'); return; }
   if (!IT_READY && !DEMO){ $('itSetup').classList.remove('hidden'); return; }
   $('itSetup').classList.add('hidden');
   if (token || (DEMO && staffEmail)) return;
@@ -925,12 +958,99 @@ document.querySelectorAll('[data-status]').forEach(btn => btn.onclick = async ()
   });
 });
 
+/* ---------- Barcode / QR scanning (phones and tablets) ----------
+   Uses the camera of the device the IT person is holding. Libraries load only when first needed,
+   from jsDelivr, pinned to exact versions and checked with integrity hashes. Nothing is uploaded. */
+const LIBS = {
+  scanner: { src: 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js', sri: 'sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+' },
+  qr:      { src: 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',       sri: 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k' }
+};
+const libLoads = {};
+function loadLib(name){
+  if (!libLoads[name]) libLoads[name] = new Promise((resolve, reject) => {
+    const s = el('script', { src: LIBS[name].src, integrity: LIBS[name].sri, crossOrigin: 'anonymous' });
+    s.onload = resolve; s.onerror = () => { delete libLoads[name]; reject(new Error('Couldn’t load the ' + name + ' tool. Check the internet connection.')); };
+    document.head.append(s);
+  });
+  return libLoads[name];
+}
+// What a scan can hold: a test link (…?asset=…&serial=…), "S/N: ABC123", or just the number.
+function parseScan(text){
+  const raw = String(text || '').trim();
+  try{ const u = new URL(raw); const a = u.searchParams.get('asset') || '', s = u.searchParams.get('serial') || ''; if (a || s) return { serial: s.toUpperCase(), asset: a, raw }; }catch(e){}
+  const clean = raw.replace(/^(S\/?N|SERIAL(\s*NO\.?)?|ASSET(\s*(TAG|ID|NO\.?))?)\s*[:#]?\s*/i, '').trim().slice(0, 60);
+  return { serial: '', asset: '', raw: clean };
+}
+let scanner = null, scanDone = null;
+async function stopScanner(){ try{ if (scanner?.isScanning) await scanner.stop(); scanner?.clear(); }catch(e){} scanner = null; }
+function finishScan(value){ const d = scanDone; scanDone = null; stopScanner(); $('scanModal').classList.add('hidden'); d?.(value); }
+function scanCode(){
+  return new Promise(async resolve => {
+    scanDone = resolve; amsg('scanMsg', 'Starting the camera…', 'wait'); $('scanModal').classList.remove('hidden');
+    if (CONFIG.SIMULATE_HARDWARE){ amsg('scanMsg', 'Preview: simulating a scan of a serial number barcode…', 'wait'); await sleep(1200); return finishScan(parseScan('S/N: 5CD1234XYZ')); }
+    try{
+      await loadLib('scanner');
+      const L = window.__Html5QrcodeLibrary__, F = L.Html5QrcodeSupportedFormats;
+      scanner = new L.Html5Qrcode('scanReader', { verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        formatsToSupport: [F.QR_CODE, F.CODE_128, F.CODE_39, F.CODE_93, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF, F.DATA_MATRIX, F.CODABAR] });
+      await scanner.start({ facingMode: 'environment' },
+        { fps: 10, qrbox: (w, h) => ({ width: Math.floor(w * 0.9), height: Math.floor(Math.min(h * 0.8, w * 0.9)) }) },
+        text => finishScan(parseScan(text)), () => {});
+      amsg('scanMsg', 'Hold it steady, about 10–20 cm away.', 'wait');
+    }catch(e){
+      const denied = /permission|notallowed/i.test(String(e?.name || e));
+      amsg('scanMsg', denied ? 'The camera is blocked. Allow the camera for this site, or use a photo instead.' : (e.message || String(e)) + ' You can use a photo instead.', 'bad');
+    }
+  });
+}
+$('scanCancel').onclick = () => finishScan(null);
+$('scanPhotoBtn').onclick = () => $('scanPhoto').click();
+$('scanPhoto').onchange = async () => {
+  const f = $('scanPhoto').files[0]; $('scanPhoto').value = ''; if (!f) return;
+  amsg('scanMsg', 'Reading the photo…', 'wait');
+  try{
+    await loadLib('scanner'); await stopScanner();
+    const L = window.__Html5QrcodeLibrary__, F = L.Html5QrcodeSupportedFormats; const reader = new L.Html5Qrcode('scanReader', { verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true }, formatsToSupport: [F.QR_CODE, F.CODE_128, F.CODE_39, F.CODE_93, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF, F.DATA_MATRIX, F.CODABAR] });
+    const text = await reader.scanFile(f, false); reader.clear(); finishScan(parseScan(text));
+  }catch(e){ amsg('scanMsg', 'No barcode or QR code found in that photo. Try a closer, sharper photo.', 'bad'); }
+};
+$('findScan').onclick = async () => {
+  const r = await scanCode(); if (!r) return;
+  $('findQ').value = r.serial || r.asset || r.raw; if ($('findQ').value) $('findGo').click();
+};
+$('resScan').onclick = async () => {
+  const r = await scanCode(); if (!r) return;
+  $('fSearch').value = r.serial || r.asset || r.raw; renderResults();
+};
+
 /* ---------- Help: per-device test link ---------- */
 function makeLink(){
   const u = new URL(location.href); u.search = ''; u.hash = '';
   const p = new URLSearchParams(); if ($('lkAsset').value.trim()) p.set('asset', $('lkAsset').value.trim()); if ($('lkSerial').value.trim()) p.set('serial', $('lkSerial').value.trim().toUpperCase());
   $('lkOut').value = u.toString() + (p.toString() ? '?' + p : '') + '#test';
+  drawQr();
 }
+let qrTimer = null;
+function drawQr(){
+  clearTimeout(qrTimer);
+  qrTimer = setTimeout(async () => {
+    const box = $('lkQr'); if (!$('lkAsset').value.trim() && !$('lkSerial').value.trim()){ box.textContent = ''; return; }
+    try{
+      if (CONFIG.FORCE_DEMO && !window.qrcode){ box.textContent = '(QR code appears here on the real site)'; return; }
+      await loadLib('qr');
+      const q = qrcode(0, 'M'); q.addData($('lkOut').value); q.make();
+      box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });   // generated by the library from the link: no user HTML
+    }catch(e){ box.textContent = e.message; }
+  }, 250);
+}
+$('lkPrint').onclick = () => {
+  const svg = $('lkQr').innerHTML; if (!svg){ return; }
+  const w = window.open('', '_blank'); if (!w) return;
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  w.document.write('<!DOCTYPE html><title>Chromebook label</title><style>body{font-family:sans-serif;margin:12mm}.l{display:inline-flex;gap:10px;align-items:center;border:1px dashed #999;padding:8px}svg{width:28mm;height:28mm}b{font-size:13px}div{font-size:12px}</style><div class="l">' + svg +
+    '<div><b>Chromebook Test</b><br>Asset: ' + esc($('lkAsset').value.trim() || '—') + '<br>S/N: ' + esc($('lkSerial').value.trim().toUpperCase() || '—') + '</div></div><scr' + 'ipt>onload=()=>print()</scr' + 'ipt>');
+  w.document.close();
+};
 ['lkAsset', 'lkSerial'].forEach(id => $(id).addEventListener('input', makeLink));
 $('lkOut').addEventListener('focus', e => e.target.select());
 makeLink();
