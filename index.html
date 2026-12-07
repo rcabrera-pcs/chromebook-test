@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chromebook Hardware Test — Paul Public Charter School</title>
+<style>
+  :root{--navy:#0b2149;--gold:#c9a227;--bg:#f3f4f8;--card:#fff;--ink:#14213d;--muted:#5f6b85;--line:#d6dae4;--ok:#14804a;--okbg:#dcf5e7;--bad:#c0262d;--badbg:#fde4e4;--warnbg:#fbf0d0;--warn:#8a6100}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+  a{color:var(--navy)}
+  header{background:var(--navy);border-bottom:5px solid var(--gold)}
+  .bar{max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .brand{color:var(--gold);font-weight:700;font-size:19px;text-decoration:none;margin-right:auto}
+  .brand small{display:block;color:#c8cfdf;font-weight:400;font-size:12px}
+  nav a{color:#fff;text-decoration:none;font-size:15px;padding:6px 10px;border-radius:6px}
+  nav a.on{background:rgba(201,162,39,.18);color:var(--gold);font-weight:600}
+  main{max-width:1080px;margin:0 auto;padding:24px 20px 48px}
+  .narrow{max-width:760px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:12px;padding:24px;margin-bottom:18px}
+  .hidden{display:none!important}
+  .center{text-align:center}
+  .muted{color:var(--muted);font-size:14px}
+  h1{font-size:28px;margin:0 0 8px;color:var(--navy)}
+  h2{font-size:20px;margin:0 0 10px;color:var(--navy)}
+  h3{color:var(--navy);font-size:16px;margin:24px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+  label{display:block;margin-bottom:14px}
+  input,select,textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:4px;background:#fff;color:var(--ink)}
+  textarea{min-height:60px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+  input[readonly]{background:#f6f7fa}
+  input.invalid{border-color:var(--bad);outline:2px solid var(--badbg)}
+  button{font:inherit;font-size:15px;padding:10px 18px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  button:disabled{opacity:.55;cursor:default}
+  button.primary{background:var(--navy);color:#fff;border:2px solid var(--gold);box-shadow:0 2px 0 var(--gold)}
+  button.big{font-size:18px;padding:14px 32px}
+  button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+  button.link{border:none;background:none;color:var(--navy);text-decoration:underline;padding:4px}
+  .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  .grid2 .full{grid-column:1/-1}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .choice{display:block;text-decoration:none;color:inherit;background:#fff;border:1px solid var(--line);border-top:6px solid var(--navy);border-radius:12px;padding:24px;transition:transform .1s, box-shadow .1s}
+  .choice:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(11,33,73,.12)}
+  .choice.it{border-top-color:var(--gold)}
+  .choice b{display:block;font-size:20px;color:var(--navy);margin-bottom:6px}
+  .choice span.go{display:inline-block;margin-top:12px;font-weight:600;color:var(--navy)}
+  .note{background:var(--warnbg);border-left:4px solid var(--gold);padding:10px 14px;border-radius:6px;font-size:14px;margin:12px 0}
+  .demo{background:#e8ecf6;border:1px dashed var(--navy);color:var(--navy);padding:8px 14px;border-radius:8px;font-size:14px;margin-bottom:16px}
+  /* test */
+  .steps{display:flex;gap:8px;justify-content:center;margin-bottom:20px}
+  .step{font-size:13px;padding:6px 12px;border-radius:999px;background:#e5e7eb;color:var(--muted)}
+  .step.active{background:var(--navy);color:var(--gold);font-weight:700}
+  .step.done{background:var(--okbg);color:var(--ok)}
+  #prompt{font-size:22px;font-weight:600;margin:6px 0}
+  .dots{display:flex;gap:10px;justify-content:center;margin:14px 0}
+  .dot{width:34px;height:34px;border-radius:50%;background:#e5e7eb;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:var(--muted)}
+  .dot.run{background:var(--gold);color:var(--navy)} .dot.ok{background:var(--okbg);color:var(--ok)} .dot.bad{background:var(--badbg);color:var(--bad)}
+  .meter{height:16px;background:#e5e7eb;border-radius:6px;overflow:hidden;max-width:420px;margin:12px auto}
+  .meter>div{height:100%;width:0;background:var(--gold);transition:width .1s}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  .kv th{color:var(--navy);width:34%}
+  .badge{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin-right:6px;white-space:nowrap}
+  .pass{background:var(--okbg);color:var(--ok)} .fail{background:var(--badbg);color:var(--bad)} .neutral{background:#e5e7eb;color:var(--muted)}
+  #overall{font-size:26px;font-weight:700;padding:14px;border-radius:10px;text-align:center}
+  video{position:absolute;width:1px;height:1px;opacity:0}
+  .msg{font-weight:600;margin:12px 0 0;min-height:1em}
+  .msg.ok{color:var(--ok)} .msg.bad{color:var(--bad)} .msg.wait{color:var(--muted)}
+  /* IT */
+  .tabs{display:flex;gap:6px;border-bottom:2px solid var(--line);margin-bottom:18px;flex-wrap:wrap}
+  .tabs button{border:none;border-radius:8px 8px 0 0;background:none;padding:10px 16px;color:var(--muted);font-weight:600;margin-bottom:-2px;border-bottom:3px solid transparent}
+  .tabs button.on{color:var(--navy);border-bottom-color:var(--gold)}
+  .who{display:flex;align-items:center;gap:10px;justify-content:flex-end;font-size:14px;color:var(--muted);margin-bottom:8px}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .tile{background:#fff;border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:10px;padding:12px 16px;font-size:14px;color:var(--muted)}
+  .tile div{font-size:28px;font-weight:700;color:var(--ink)}
+  .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+  .filters label{margin:0;flex:1;min-width:150px}
+  .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .data th{background:var(--navy);color:var(--gold);font-size:13px;position:sticky;top:0}
+  .data td{font-size:14px}
+  .data tr.click{cursor:pointer} .data tr.click:hover td{background:#f6f7fa}
+  .findBox{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;background:#f6f7fa;border:1px solid var(--line);border-radius:10px;padding:12px}
+  .act{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .act:last-child{border-bottom:none}
+  .act b{display:block;margin-bottom:2px}
+  .act button{white-space:nowrap;flex-shrink:0}
+  .modal{position:fixed;inset:0;background:rgba(11,33,73,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+  footer{text-align:center;color:var(--muted);font-size:13px;padding:20px}
+  @media (max-width:700px){.choices,.grid2{grid-template-columns:1fr}.tiles{grid-template-columns:1fr 1fr}}
+  @media print{header,nav,.row,footer,.demo{display:none!important}body{background:#fff}.card{border:none}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="brand" href="#home">Chromebook Hardware Test<small>Paul Public Charter School</small></a>
+  <nav>
+    <a href="#home" data-nav="home">Home</a>
+    <a href="#test" data-nav="test">Test my Chromebook</a>
+    <a href="#it" data-nav="it">IT staff</a>
+    <a href="#about" data-nav="about">About &amp; privacy</a>
+  </nav>
+</div></header>
+
+<main>
+<div class="demo hidden" id="demoBanner"><b>Demo mode.</b> Nothing is sent or changed. Results, Chromebooks and admin actions are sample data.</div>
+
+<!-- ================= HOME ================= -->
+<section id="v-home" class="view">
+  <div class="narrow">
+    <h1>Is your Chromebook working?</h1>
+    <p class="muted" style="font-size:16px;margin-top:0">A quick check of the camera and microphone. It takes about a minute, and the result goes straight to the school’s IT team.</p>
+    <div class="choices" style="margin-top:22px">
+      <a class="choice" href="#test"><b>Test my Chromebook</b>For students and staff. Type your name; on a school Chromebook the serial number fills in by itself.<br><span class="go">Start the test →</span></a>
+      <a class="choice it" href="#it"><b>IT staff</b>See every result, find any school Chromebook, and update, reboot, wipe or powerwash it with your school Google account.<br><span class="go">Open IT tools →</span></a>
+    </div>
+    <p class="muted" style="margin-top:22px">No pictures, video or sound are recorded or sent. <a href="#about">How the test works and what is shared</a>.</p>
+  </div>
+</section>
+
+<!-- ================= TEST ================= -->
+<section id="v-test" class="view hidden">
+ <div class="narrow">
+  <div class="card" id="tStart">
+    <h2>Test my Chromebook</h2>
+    <label class="muted">Student name <span style="color:var(--bad)">*</span>
+      <input id="studentName" autocomplete="off" maxlength="100" placeholder="First and last name">
+    </label>
+    <label class="muted">Serial number <span style="color:var(--bad)">*</span> <span id="serialSrc"></span>
+      <input id="serial" autocomplete="off" placeholder="Reading from this Chromebook…" style="text-transform:uppercase">
+    </label>
+    <p class="muted hidden" id="serialHelp" style="margin:-8px 0 14px">Couldn’t read it automatically. Type the serial number (S/N) from the sticker on the bottom of the Chromebook.</p>
+    <label class="muted">Asset number <span class="muted">(optional)</span> <span id="assetSrc"></span>
+      <input id="asset" autocomplete="off" placeholder="From the school asset tag, if there is one">
+    </label>
+    <p id="fieldErr" class="msg bad hidden"></p>
+    <p class="muted">The test checks the camera 3 times and the microphone 2 times, then sends the result to the school’s IT team. When Chrome asks, click <b>Allow</b> for the camera and microphone.</p>
+    <div class="center"><button class="primary big" id="startBtn">Start test</button></div>
+  </div>
+
+  <div class="card center hidden" id="tRun">
+    <div class="steps"><span class="step" id="st-cam">Camera ×3</span><span class="step" id="st-mic">Microphone ×2</span></div>
+    <p id="prompt"></p>
+    <p class="muted" id="sub"></p>
+    <div class="dots" id="dots"></div>
+    <div class="meter hidden" id="meter"><div id="meterBar"></div></div>
+    <video id="video" autoplay playsinline muted></video>
+  </div>
+
+  <div class="card hidden" id="tResult">
+    <div id="overall"></div>
+    <p id="saveStatus" class="center" style="font-weight:600;margin:10px 0 0"></p>
+    <table class="kv" style="margin-top:12px">
+      <tr><th>Student</th><td id="rName"></td></tr>
+      <tr><th>Serial number</th><td id="rSerial"></td></tr>
+      <tr><th>Asset number</th><td id="rAsset"></td></tr>
+      <tr><th>Tested</th><td id="rTime"></td></tr>
+      <tr><th>Camera</th><td id="rCam"></td></tr>
+      <tr><th>Microphone</th><td id="rMic"></td></tr>
+    </table>
+    <p class="muted center" id="failTip"></p>
+    <div class="row">
+      <button id="retryBtn" class="hidden">Try sending again</button>
+      <button id="againBtn">Run the test again</button>
+    </div>
+  </div>
+ </div>
+</section>
+
+<!-- ================= IT ================= -->
+<section id="v-it" class="view hidden">
+  <div class="card narrow hidden" id="itSetup">
+    <h2>IT tools aren’t set up yet</h2>
+    <p>This copy of the site doesn’t have its Google sign-in client ID and results sheet ID yet. Add them at the top of the page’s code (see the setup guide), or try the tools with sample data.</p>
+    <div class="row" style="justify-content:flex-start"><a href="?demo=1#it"><button class="primary">Try the demo</button></a></div>
+  </div>
+
+  <div class="card narrow hidden" id="itSignIn">
+    <h2>IT staff sign-in</h2>
+    <p>For school IT staff only. Sign in with <b>your school staff Google account</b>. Only staff accounts with the Chromebook IT admin role in Google Admin can open this area; student accounts and other staff accounts are refused.</p>
+    <button class="primary" id="signInBtn">Sign in with Google</button>
+    <p class="msg" id="signInMsg"></p>
+  </div>
+
+  <div id="itApp" class="hidden">
+    <div class="who"><span id="whoAmI"></span><button class="link" id="signOutBtn">Sign out</button></div>
+    <div class="tabs">
+      <button data-tab="results" class="on">Results</button>
+      <button data-tab="manage">Manage a Chromebook</button>
+      <button data-tab="log">Admin log</button>
+      <button data-tab="help">Help</button>
+    </div>
+
+    <!-- Results -->
+    <div id="tab-results">
+      <div class="tiles">
+        <div class="tile">Tests run<div id="kTotal">–</div></div>
+        <div class="tile">Passed<div id="kPass" style="color:var(--ok)">–</div></div>
+        <div class="tile">Failed<div id="kFail" style="color:var(--bad)">–</div></div>
+        <div class="tile">Failed, last 7 days<div id="kFail7" style="color:var(--bad)">–</div></div>
+      </div>
+      <div class="filters">
+        <label class="muted">Search name, asset or serial<input id="fSearch" autocomplete="off"></label>
+        <label class="muted" style="max-width:180px">Result<select id="fResult"><option value="">All</option><option>FAIL</option><option>PASS</option></select></label>
+        <label class="muted" style="max-width:180px">Run by<select id="fBy"><option value="">Everyone</option><option>Student</option><option>IT</option></select></label>
+        <button id="refreshBtn">Refresh</button>
+      </div>
+      <p class="msg" id="resMsg"></p>
+      <div class="scroll"><table class="data" id="resTable"><thead><tr><th>Tested</th><th>Student</th><th>Asset</th><th>Serial</th><th>Camera</th><th>Microphone</th><th>Overall</th><th>Run by</th></tr></thead><tbody></tbody></table></div>
+      <p class="muted">Click a row to manage that Chromebook. Showing the newest 500 results.</p>
+    </div>
+
+    <!-- Manage -->
+    <div id="tab-manage" class="hidden">
+      <div class="findBox">
+        <label class="muted" style="flex:1;margin:0">Find a Chromebook — serial number or asset ID
+          <input id="findQ" autocomplete="off" placeholder="e.g. NXHQEAA0021234 or 004512"></label>
+        <button id="findGo" class="primary">Find</button>
+      </div>
+      <p class="msg" id="adminMsg"></p>
+      <div id="devPanel" class="card hidden" style="margin-top:14px">
+        <h2 id="devHead"></h2>
+        <table class="kv" id="devTable"></table>
+
+        <h3>Device record</h3>
+        <div class="grid2">
+          <label class="muted">Asset ID<input id="recAsset" autocomplete="off"></label>
+          <label class="muted">Location<input id="recLoc" autocomplete="off" placeholder="e.g. Room 204 cart"></label>
+          <label class="muted">Assigned user<input id="recUser" autocomplete="off" placeholder="e.g. student or staff email"></label>
+          <label class="muted">Organizational unit<select id="recOu"></select></label>
+          <label class="muted full">Notes<textarea id="recNotes" maxlength="500"></textarea></label>
+        </div>
+        <button class="primary" id="recSave">Save to Google Admin</button>
+
+        <h3>Remote commands</h3>
+        <div class="act"><div><b>Reboot</b><span class="muted">Restarts the Chromebook.</span></div><button data-cmd="REBOOT">Reboot</button></div>
+        <div class="act"><div><b>Wipe user profiles</b><span class="muted">Removes every user’s local data and sign-ins. The Chromebook stays enrolled.</span></div><button data-cmd="WIPE_USERS">Wipe users…</button></div>
+        <div class="act"><div><b>Powerwash</b><span class="muted">Erases everything and resets to factory settings. It re-enrolls in the school domain automatically.</span></div><button data-cmd="REMOTE_POWERWASH" class="danger">Powerwash…</button></div>
+        <p class="msg" id="cmdMsg"></p>
+
+        <h3>Device status</h3>
+        <div class="act" id="actDisable"><div><b>Disable</b><span class="muted">For lost or stolen devices. Locks the Chromebook until it is re-enabled.</span></div><button data-status="disable" class="danger">Disable…</button></div>
+        <div class="act hidden" id="actReenable"><div><b>Re-enable</b><span class="muted">Unlocks a disabled Chromebook.</span></div><button data-status="reenable">Re-enable</button></div>
+        <div class="act"><div style="flex:1"><b>Deprovision</b><span class="muted">Removes the Chromebook from Google Admin when retiring or replacing it.</span>
+          <select id="depReason"><option value="">Choose a reason…</option><option value="retiring_device">Retiring the device</option><option value="same_model_replacement">Replacing with the same model</option><option value="different_model_replacement">Replacing with a different model</option><option value="upgrade_transfer">Transferring the upgrade license</option></select></div>
+          <button data-status="deprovision" class="danger">Deprovision…</button></div>
+      </div>
+    </div>
+
+    <!-- Admin log -->
+    <div id="tab-log" class="hidden">
+      <div class="filters"><button id="logRefresh">Refresh</button></div>
+      <p class="msg" id="logMsg"></p>
+      <div class="scroll"><table class="data" id="logTable"><thead><tr><th>When</th><th>Action</th><th>Details</th><th>Result</th><th>Serial</th><th>Asset</th><th>Done by</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <!-- Help -->
+    <div id="tab-help" class="hidden card">
+      <h2>Quick links</h2>
+      <ul>
+        <li><a id="sheetLink" target="_blank" rel="noopener">Open the results sheet</a></li>
+        <li><a href="https://admin.google.com/ac/chrome/devices" target="_blank" rel="noopener">Google Admin → Chrome devices</a></li>
+        <li><a href="https://admin.google.com/ac/reporting/audit/admin" target="_blank" rel="noopener">Google Admin → Admin log events (audit)</a></li>
+        <li><a id="testLinkHelp" href="#test">Student test page</a></li>
+      </ul>
+      <h2 style="margin-top:20px">Make a test link for one Chromebook</h2>
+      <p class="muted">The test page can’t read a Chromebook’s serial number by itself. A link with the numbers filled in saves students typing them. Put it on the Chromebook as a QR code or bookmark.</p>
+      <div class="grid2">
+        <label class="muted">Asset number<input id="lkAsset" autocomplete="off"></label>
+        <label class="muted">Serial number<input id="lkSerial" autocomplete="off"></label>
+      </div>
+      <label class="muted">Link<input id="lkOut" readonly></label>
+      <h2 style="margin-top:20px">If something doesn’t work</h2>
+      <ul class="muted">
+        <li><b>“Your account isn’t allowed”</b>: your account needs the Chromebook IT admin role in Google Admin.</li>
+        <li><b>Results won’t load</b>: ask for access to the results sheet.</li>
+        <li><b>A command stays “waiting”</b>: the Chromebook must be on and online to pick it up.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ABOUT ================= -->
+<section id="v-about" class="view hidden">
+ <div class="narrow">
+  <div class="card">
+    <h1>About the Chromebook Hardware Test</h1>
+    <p>The school’s IT team uses this test to find Chromebooks with a broken camera or microphone so they can be repaired before they cause problems in class.</p>
+    <h2 style="margin-top:20px">What the test does</h2>
+    <ul>
+      <li>Turns on the camera briefly, 3 times, and checks that it shows a picture that isn’t black or frozen.</li>
+      <li>Turns on the microphone briefly, 2 times, and checks that it hears a sound.</li>
+      <li>Turns the camera and microphone off after each check.</li>
+    </ul>
+    <h2 style="margin-top:20px">What is sent to the school</h2>
+    <p>The <b>student’s name</b> as typed, the Chromebook’s <b>serial number</b> and <b>asset number</b>, the <b>date and time</b>, and whether each check <b>passed or failed</b>. Results are kept in the school’s Google Workspace and seen only by the IT team, so they know whose Chromebook needs repair.</p>
+    <div class="note"><b>No pictures, video or sound are recorded, saved or sent.</b> The camera image and microphone sound are checked on the Chromebook itself and then thrown away. Chrome asks before the camera and microphone are used.</div>
+    <h2 style="margin-top:20px">For families</h2>
+    <p>School Chromebooks include this hardware check, and students may be asked to run it. It briefly turns on the camera and microphone to confirm they work, then sends the student’s name, a pass or fail result, and the device’s serial and asset numbers to the school’s IT team so they can repair it. No pictures, video or sound are recorded, and no other student information is collected.</p>
+    <p class="muted">Questions? Contact the Paul Public Charter School IT office.</p>
+  </div>
+ </div>
+</section>
+</main>
+
+<!-- confirm dialog -->
+<div id="confirmModal" class="modal hidden">
+  <div class="card" style="max-width:520px;width:100%;margin:0">
+    <h2 id="cTitle"></h2>
+    <p id="cBody"></p>
+    <label class="muted hidden" id="cTypeWrap">Type <b id="cWord"></b> to confirm<input id="cType" autocomplete="off"></label>
+    <div class="row" style="justify-content:flex-end"><button id="cCancel">Cancel</button><button id="cOk" class="danger"></button></div>
+  </div>
+</div>
+
+<footer>Paul Public Charter School · Chromebook Hardware Test</footer>
+
+<script>
+/* =====================================================================
+   SETTINGS — the only part of this page IT needs to edit (see the setup guide)
+   ===================================================================== */
+const CONFIG = {
+  SCHOOL_DOMAIN: 'paulcharter.org',
+  // The results web app (Apps Script → Deploy → Web app URL)
+  RESULTS_URL: 'https://script.google.com/macros/s/AKfycbxJhs5XkPWk8mP3gM-Dq8I_jWNgYxD-4Ex4Z3TBWa7lmgdRRmICUz8fMVLAmaIDR_Df4g/exec',
+  // Google Cloud → OAuth client ID of type "Web application" (for the IT tools)
+  OAUTH_CLIENT_ID: 'PASTE_WEB_CLIENT_ID_HERE.apps.googleusercontent.com',
+  // The results sheet ID: the part of its address between /d/ and /edit
+  SHEET_ID: 'PASTE_RESULTS_SHEET_ID_HERE',
+  // Item ID of the student extension (Chrome Web Store). It gives this page the Chromebook's serial number.
+  HELPER_EXTENSION_ID: 'PASTE_STUDENT_EXTENSION_ITEM_ID_HERE',
+  // Optional: only these staff accounts may open the IT area, e.g. ['rcabrera@paulcharter.org', 'ereyes@paulcharter.org'].
+  // Leave empty to allow any staff account that has the Chromebook IT admin role in Google Admin.
+  IT_STAFF_EMAILS: [],
+  FORCE_DEMO: false,
+  SIMULATE_HARDWARE: false
+};
+/* ===================================================================== */
+
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const params = new URLSearchParams(location.search);
+const IT_READY = !/PASTE/.test(CONFIG.OAUTH_CLIENT_ID + CONFIG.SHEET_ID);
+const DEMO = CONFIG.FORCE_DEMO || params.get('demo') === '1';
+if (DEMO) $('demoBanner').classList.remove('hidden');
+const amsg = (id, text, cls = '') => { $(id).textContent = text; $(id).className = 'msg ' + cls; };
+const el = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); kids.forEach(k => e.append(k)); return e; };
+const badge = v => el('span', { className: 'badge ' + (v === 'PASS' ? 'pass' : v === 'FAIL' ? 'fail' : 'neutral'), textContent: v || '—' });
+
+/* ---------------- Router ---------------- */
+function route(){
+  const v = (location.hash.replace('#', '') || 'home').split(/[/?]/)[0];
+  const view = ['home', 'test', 'it', 'about'].includes(v) ? v : 'home';
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('hidden', s.id !== 'v-' + view));
+  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === view));
+  if (view === 'it') itEnter();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+
+/* =====================================================================
+   STUDENT TEST
+   ===================================================================== */
+const CAMERA_RUNS = 3, MIC_RUNS = 2;
+const tShow = id => ['tStart', 'tRun', 'tResult'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+const say = (p, s = '') => { $('prompt').textContent = p; $('sub').textContent = s; };
+const errText = e => e.name === 'NotAllowedError' ? 'Permission blocked' : e.name === 'NotFoundError' ? 'No device found' :
+                     e.name === 'NotReadableError' ? 'Device in use or not working' : (e.message || e.name);
+
+// Numbers can come pre-filled in the link: …/#test?asset=004512&serial=NX…  or ?asset=…&serial=…#test
+(function prefill(){
+  const hp = new URLSearchParams((location.hash.split('?')[1]) || '');
+  [['asset', 'assetSrc'], ['serial', 'serialSrc']].forEach(([k, src]) => {
+    const v = (hp.get(k) || params.get(k) || '').trim().slice(0, 60);
+    if (v){ $(k).value = v; $(k).readOnly = true; $(src).textContent = '(from your IT link)'; $(src).style.color = 'var(--ok)'; }
+  });
+})();
+['studentName', 'asset', 'serial'].forEach(k => $(k).addEventListener('keydown', e => { if (e.key === 'Enter') $('startBtn').click(); }));
+
+/* Serial number (and Asset ID) straight from the Chromebook. A web page can't read them itself, so it asks the
+   school's force-installed student extension, which allows only this site to ask. Otherwise the student types it. */
+function askHelper(){
+  return new Promise(resolve => {
+    if (CONFIG.SIMULATE_HARDWARE) return setTimeout(() => resolve({ ok: true, serial: 'NXHQEAA0021234', asset: '004512' }), 400);
+    const id = CONFIG.HELPER_EXTENSION_ID;
+    if (!id || /PASTE/.test(id) || !window.chrome?.runtime?.sendMessage) return resolve(null);
+    const timer = setTimeout(() => resolve(null), 2500);
+    try{
+      chrome.runtime.sendMessage(id, { type: 'device-info' }, r => {
+        clearTimeout(timer); void chrome.runtime.lastError;
+        resolve(r && r.ok && r.serial ? r : null);
+      });
+    }catch(e){ clearTimeout(timer); resolve(null); }
+  });
+}
+(async function autoSerial(){
+  if ($('serial').readOnly) return;                       // already filled in from an IT link
+  const info = await askHelper();
+  if (info){
+    $('serial').value = String(info.serial).slice(0, 60); $('serial').readOnly = true;
+    $('serialSrc').textContent = '(read from this Chromebook)'; $('serialSrc').style.color = 'var(--ok)';
+    if (info.asset && !$('asset').value){ $('asset').value = String(info.asset).slice(0, 60); $('assetSrc').textContent = '(from Google Admin)'; $('assetSrc').style.color = 'var(--ok)'; }
+  } else {
+    $('serial').placeholder = 'From the sticker on the bottom (S/N)'; $('serialHelp').classList.remove('hidden');
+  }
+})();
+
+function makeDots(n){ const d = $('dots'); d.textContent = ''; for (let i = 0; i < n; i++) d.append(el('div', { className: 'dot', textContent: i + 1 })); }
+const dot = (i, cls) => { $('dots').children[i].className = 'dot ' + cls; };
+
+var cameraOnce = async function(){
+  let stream;
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    const v = $('video'); v.srcObject = stream;
+    await new Promise((res, rej) => { v.onloadeddata = res; setTimeout(() => rej(new Error('No picture from camera')), 6000); });
+    await sleep(900);
+    // Only brightness and change are measured, on a tiny 64×48 copy. Nothing is saved or sent.
+    const c = document.createElement('canvas'); c.width = 64; c.height = 48;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    const frame = () => { ctx.drawImage(v, 0, 0, 64, 48); return ctx.getImageData(0, 0, 64, 48).data; };
+    const a = frame(); await sleep(600); const b = frame();
+    let bright = 0, diff = 0;
+    for (let i = 0; i < a.length; i += 4){ bright += (b[i] + b[i+1] + b[i+2]) / 3; diff += Math.abs(a[i]-b[i]) + Math.abs(a[i+1]-b[i+1]) + Math.abs(a[i+2]-b[i+2]); }
+    bright /= a.length / 4;
+    if (bright < 8) return { pass: false, note: 'image black' };
+    if (diff === 0) return { pass: false, note: 'image frozen' };
+    return { pass: true };
+  }catch(e){ return { pass: false, note: errText(e) }; }
+  finally{ stream?.getTracks().forEach(t => t.stop()); $('video').srcObject = null; }
+}
+
+var micOnce = async function(run){
+  let stream, ctx;
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    ctx = new AudioContext(); await ctx.resume();
+    const an = ctx.createAnalyser(); an.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let peak = 0; const end = Date.now() + 8000;
+    while (Date.now() < end){
+      an.getFloatTimeDomainData(buf);
+      let rms = 0; for (const x of buf) rms += x * x; rms = Math.sqrt(rms / buf.length);
+      const lvl = Math.min(100, Math.round(rms * 400)); peak = Math.max(peak, lvl);
+      $('meterBar').style.width = lvl + '%';
+      say(`Microphone check ${run} of ${MIC_RUNS}: say "testing" or clap`, `Listening… ${Math.ceil((end - Date.now()) / 1000)}s`);
+      if (peak >= 12) break;
+      await sleep(50);
+    }
+    return peak >= 12 ? { pass: true } : { pass: false, note: 'no sound' };
+  }catch(e){ return { pass: false, note: errText(e) }; }
+  finally{ stream?.getTracks().forEach(t => t.stop()); ctx?.close(); $('meterBar').style.width = '0'; }
+}
+
+async function repeat(n, stepId, once, label){
+  $(stepId).className = 'step active'; makeDots(n);
+  const runs = [];
+  for (let i = 0; i < n; i++){
+    dot(i, 'run');
+    if (label) say(`${label} check ${i + 1} of ${n}…`, 'Make sure the camera cover is open.');
+    const r = await once(i + 1);
+    runs.push(r); dot(i, r.pass ? 'ok' : 'bad');
+    await sleep(700);
+  }
+  $(stepId).className = 'step done';
+  const passed = runs.filter(r => r.pass).length;
+  const notes = runs.map((r, i) => r.pass ? null : `#${i + 1}: ${r.note}`).filter(Boolean).join('; ');
+  return { pass: passed === n, passed, total: n, notes };
+}
+
+if (CONFIG.SIMULATE_HARDWARE){
+  cameraOnce = async () => { await sleep(1200); return { pass: true }; };
+  micOnce = async run => { for (let t = 0; t < 20; t++){ $('meterBar').style.width = (20 + Math.random() * 60) + '%'; say(`Microphone check ${run} of ${MIC_RUNS}: say "testing" or clap`, 'Listening… (simulated in this preview)'); await sleep(80); } $('meterBar').style.width = '0'; return { pass: true }; };
+}
+let lastResult = null;
+$('startBtn').onclick = async () => {
+  const missing = [['studentName', 'your name'], ['serial', 'the serial number']].filter(([k]) => { const bad = $(k).value.trim() === ''; $(k).classList.toggle('invalid', bad); return bad; });
+  $('fieldErr').textContent = missing.length ? 'Enter ' + missing.map(m => m[1]).join(' and ') + ' before starting the test.' : '';
+  $('fieldErr').classList.toggle('hidden', !missing.length);
+  if (missing.length){ $(missing[0][0]).focus(); return; }
+  if (!navigator.mediaDevices?.getUserMedia){ amsg('fieldErr', 'This browser can’t use the camera and microphone. Open the page in Chrome.', 'bad'); $('fieldErr').classList.remove('hidden'); return; }
+  ['st-cam', 'st-mic'].forEach(s => $(s).className = 'step');
+  tShow('tRun');
+  const cam = await repeat(CAMERA_RUNS, 'st-cam', cameraOnce, 'Camera');
+  $('meter').classList.remove('hidden');
+  const mic = await repeat(MIC_RUNS, 'st-mic', micOnce);
+  $('meter').classList.add('hidden');
+
+  const all = cam.pass && mic.pass;
+  const line = (cell, r) => { const c = $(cell); c.textContent = ''; c.append(badge(r.pass ? 'PASS' : 'FAIL'), `${r.passed} of ${r.total} checks passed`);
+    if (r.notes) c.append(el('div', { className: 'muted', textContent: r.notes })); };
+  const asset = $('asset').value.trim(), serial = $('serial').value.trim().toUpperCase(), studentName = $('studentName').value.trim().slice(0, 100);
+  $('rName').textContent = studentName; $('rAsset').textContent = asset || '(not entered)'; $('rSerial').textContent = serial;
+  $('rTime').textContent = new Date().toLocaleString();
+  line('rCam', cam); line('rMic', mic);
+  $('overall').textContent = all ? 'ALL TESTS PASSED' : 'TEST FAILED';
+  $('overall').className = all ? 'pass' : 'fail';
+  $('failTip').textContent = all ? '' : 'Tell your teacher or the IT office that the test failed. If it says “Permission blocked”, click the camera icon in the address bar, allow the camera and microphone, and run the test again.';
+  tShow('tResult');
+  lastResult = { studentName, asset, serial,
+    camera: cam.pass ? 'PASS' : 'FAIL', cameraPassed: cam.passed, cameraRuns: cam.total, cameraNotes: cam.notes,
+    mic: mic.pass ? 'PASS' : 'FAIL', micPassed: mic.passed, micRuns: mic.total, micNotes: mic.notes,
+    overall: all ? 'PASS' : 'FAIL', source: 'student' };
+  sendReport();
+};
+
+async function sendReport(){
+  const st = $('saveStatus'); $('retryBtn').classList.add('hidden');
+  st.textContent = 'Sending the result…'; st.style.color = 'var(--muted)';
+  if (DEMO){ await sleep(500); st.textContent = '✓ Result sent to the IT team (demo — nothing was sent)'; st.style.color = 'var(--ok)'; return; }
+  const opts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(lastResult) };
+  try{
+    let ok;
+    try{
+      const r = await fetch(CONFIG.RESULTS_URL, opts);
+      const j = await r.json(); ok = !!j.ok;
+    }catch(e){
+      // Some networks block reading the reply; send it anyway (the reply can't be read then).
+      await fetch(CONFIG.RESULTS_URL, { ...opts, mode: 'no-cors' }); ok = true;
+    }
+    if (!ok) throw new Error('rejected');
+    st.textContent = '✓ Result sent to the IT team'; st.style.color = 'var(--ok)';
+  }catch(e){
+    st.textContent = 'Could not send the result — check the internet connection.'; st.style.color = 'var(--bad)';
+    $('retryBtn').classList.remove('hidden');
+  }
+}
+$('retryBtn').onclick = sendReport;
+$('againBtn').onclick = () => tShow('tStart');
+
+/* =====================================================================
+   IT TOOLS — sign in with the staff member's own Google account.
+   Google Admin enforces their admin role; the Admin console audit log
+   records who acted; each change is also written to the "Admin log" tab.
+   ===================================================================== */
+const SCOPES = ['openid', 'email',
+  'https://www.googleapis.com/auth/admin.directory.device.chromeos',
+  'https://www.googleapis.com/auth/admin.directory.orgunit.readonly',
+  'https://www.googleapis.com/auth/spreadsheets'].join(' ');
+const ADMIN_API = 'https://admin.googleapis.com/admin/directory/v1/customer/my_customer/';
+const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets/';
+const LOG_TAB = 'Admin log';
+const LOG_HEADERS = ['When', 'Action', 'Details', 'Result', 'Serial number', 'Asset ID', 'Device ID', 'Done by'];
+let token = '', staffEmail = '', tokenClient = null, tokenWaiter = null, itStarted = false;
+let adminOus = [], device = null, results = [];
+
+function itEnter(){
+  if (!IT_READY && !DEMO){ $('itSetup').classList.remove('hidden'); return; }
+  $('itSetup').classList.add('hidden');
+  if (token || (DEMO && staffEmail)) return;
+  $('itSignIn').classList.remove('hidden');
+  if (!DEMO && !itStarted){ itStarted = true; loadGis(); }
+}
+function loadGis(){
+  if (window.google?.accounts?.oauth2) return initGis();
+  const s = el('script', { src: 'https://accounts.google.com/gsi/client', async: true });
+  s.onload = initGis; s.onerror = () => amsg('signInMsg', 'Couldn’t load Google sign-in. Check the internet connection.', 'bad');
+  document.head.append(s);
+}
+function initGis(){
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CONFIG.OAUTH_CLIENT_ID, scope: SCOPES, hd: CONFIG.SCHOOL_DOMAIN,
+    callback: r => { const w = tokenWaiter; tokenWaiter = null; if (r.error) w?.reject(new Error(r.error_description || r.error)); else w?.resolve(r.access_token); },
+    error_callback: e => { const w = tokenWaiter; tokenWaiter = null; w?.reject(new Error(e.type === 'popup_closed' ? 'Sign-in was cancelled.' : (e.message || 'Sign-in failed.'))); }
+  });
+}
+function requestToken(prompt){
+  return new Promise((resolve, reject) => {
+    if (!tokenClient) return reject(new Error('Google sign-in is still loading. Try again in a moment.'));
+    tokenWaiter = { resolve, reject }; tokenClient.requestAccessToken({ prompt });
+  });
+}
+
+$('signInBtn').onclick = () => busy($('signInBtn'), 'Signing in…', async () => {
+  amsg('signInMsg', '');
+  try{
+    if (DEMO){ staffEmail = 'it.demo@' + CONFIG.SCHOOL_DOMAIN; }
+    else {
+      token = await requestToken('');
+      const me = await gapi('GET', 'https://openidconnect.googleapis.com/v1/userinfo');
+      staffEmail = me.email || '';
+      // IT area = school staff only. Three checks: school domain, the optional staff list,
+      // and Google Admin itself (students and other staff have no Chromebook admin role).
+      const refuse = msg => { google.accounts.oauth2.revoke(token, () => {}); token = ''; staffEmail = ''; throw new Error(msg); };
+      const email = staffEmail.toLowerCase();
+      if (!email.endsWith('@' + CONFIG.SCHOOL_DOMAIN))
+        refuse('Use your school staff account (@' + CONFIG.SCHOOL_DOMAIN + ').');
+      if (CONFIG.IT_STAFF_EMAILS.length && !CONFIG.IT_STAFF_EMAILS.map(e => e.toLowerCase()).includes(email))
+        refuse('This area is only for the school’s IT staff. ' + staffEmail + ' isn’t on the IT staff list.');
+      try{ await gapi('GET', ADMIN_API + 'devices/chromeos?maxResults=1'); }
+      catch(e){ refuse(/allowed/.test(e.message)
+        ? 'This area is only for the school’s IT staff. ' + staffEmail + ' doesn’t have the Chromebook IT admin role in Google Admin.'
+        : e.message); }
+    }
+    $('itSignIn').classList.add('hidden'); $('itApp').classList.remove('hidden');
+    $('whoAmI').textContent = 'Signed in as ' + staffEmail;
+    $('sheetLink').href = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(CONFIG.SHEET_ID) + '/edit';
+    showTab('results');
+  }catch(e){ token = ''; amsg('signInMsg', e.message, 'bad'); }
+});
+$('signOutBtn').onclick = () => {
+  if (token && !DEMO) google.accounts.oauth2.revoke(token, () => {});
+  token = ''; staffEmail = ''; device = null; results = [];
+  $('itApp').classList.add('hidden'); $('itSignIn').classList.remove('hidden'); amsg('signInMsg', 'Signed out.', 'wait');
+};
+
+/* Tabs */
+function showTab(name){
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  ['results', 'manage', 'log', 'help'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== name));
+  if (name === 'results' && !results.length) loadResults();
+  if (name === 'log') loadLog();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+/* Google API calls with the staff member's token */
+async function gapi(method, url, body, retried){
+  const r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+                               body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401 && !retried){ token = await requestToken(''); return gapi(method, url, body, true); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok){
+    if (r.status === 403) throw new Error('Google says your account isn’t allowed to do this. ' +
+      (url.startsWith(SHEETS_API) ? 'Ask for access to the results sheet.' : 'Ask a super admin for the Chromebook IT admin role.'));
+    if (r.status === 404 && url.startsWith(SHEETS_API)) throw new Error('The results sheet wasn’t found. Check SHEET_ID in the page settings.');
+    throw new Error(j.error?.message || 'Google error ' + r.status);
+  }
+  return j;
+}
+const enc = encodeURIComponent;
+
+/* ---------- Backend: real Google APIs, or sample data in demo mode ---------- */
+const DEPROVISION_REASONS = { retiring_device: 'DEPROVISION_REASON_RETIRING_DEVICE', same_model_replacement: 'DEPROVISION_REASON_SAME_MODEL_REPLACEMENT',
+  different_model_replacement: 'DEPROVISION_REASON_DIFFERENT_MODEL_REPLACEMENT', upgrade_transfer: 'DEPROVISION_REASON_UPGRADE_TRANSFER' };
+const real = {
+  getDevice: id => gapi('GET', ADMIN_API + 'devices/chromeos/' + enc(id) + '?projection=FULL'),
+  async findDevice(q){
+    q = q.trim().replace(/["\\]/g, '').slice(0, 60);
+    const search = async query => (await gapi('GET', ADMIN_API + 'devices/chromeos?projection=FULL&maxResults=5&query=' + enc(query))).chromeosdevices || [];
+    let list = (await search('id:' + q)).filter(x => (x.serialNumber || '').toUpperCase() === q.toUpperCase());
+    if (!list.length) list = (await search('asset_id:"' + q + '"')).filter(x => (x.annotatedAssetId || '').toUpperCase() === q.toUpperCase());
+    if (!list.length) throw new Error('No Chromebook with serial number or asset ID "' + q + '" was found in Google Admin.');
+    if (list.length > 1) throw new Error(list.length + ' Chromebooks have asset ID "' + q + '". Search by serial number instead.');
+    return list[0];
+  },
+  async listOus(){ try{ const r = await gapi('GET', ADMIN_API + 'orgunits?type=all'); return ['/'].concat((r.organizationUnits || []).map(o => o.orgUnitPath)).sort(); }catch(e){ return []; } },
+  patch: (id, body) => gapi('PATCH', ADMIN_API + 'devices/chromeos/' + enc(id), body),
+  move: (id, ou) => gapi('POST', ADMIN_API + 'devices/chromeos/moveDevicesToOu?orgUnitPath=' + enc(ou), { deviceIds: [id] }),
+  command: (id, type) => gapi('POST', ADMIN_API + 'devices/chromeos/' + enc(id) + ':issueCommand', { commandType: type }),
+  commandStatus: (id, cid) => gapi('GET', ADMIN_API + 'devices/chromeos/' + enc(id) + '/commands/' + enc(cid)),
+  async changeStatus(id, action, reason){
+    const body = { deviceIds: [id], changeChromeOsDeviceStatusAction: 'CHANGE_CHROME_OS_DEVICE_STATUS_ACTION_' + action.toUpperCase() };
+    if (action === 'deprovision') body.deprovisionReason = DEPROVISION_REASONS[reason];
+    try{
+      const r = await gapi('POST', ADMIN_API + 'devices/chromeos:batchChangeStatus', body);
+      const res = (r.changeChromeOsDeviceStatusResults || [])[0];
+      if (res?.error) throw new Error(res.error.message || 'Status change failed');
+    }catch(e){
+      try{ await gapi('POST', ADMIN_API + 'devices/chromeos/' + enc(id) + '/action', action === 'deprovision' ? { action, deprovisionReason: reason } : { action }); }
+      catch(e2){ throw e; }
+    }
+  },
+  async readTab(tab){ const r = await gapi('GET', SHEETS_API + enc(CONFIG.SHEET_ID) + '/values/' + enc("'" + tab + "'!A1:L")).catch(e => { if (/Unable to parse range/i.test(e.message)) return { values: [] }; throw e; }); return r.values || []; },
+  async appendLog(row){
+    const base = SHEETS_API + enc(CONFIG.SHEET_ID);
+    const meta = await gapi('GET', base + '?fields=sheets.properties.title');
+    const append = values => gapi('POST', base + '/values/' + enc("'" + LOG_TAB + "'!A1") + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { values });
+    if (!(meta.sheets || []).some(s => s.properties.title === LOG_TAB)){
+      await gapi('POST', base + ':batchUpdate', { requests: [{ addSheet: { properties: { title: LOG_TAB } } }] });
+      await append([LOG_HEADERS]);
+    }
+    await append([row]);
+  }
+};
+
+const demo = (() => {
+  const day = n => { const d = new Date(Date.now() - n * 86400000); return d.toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  const mk = (id, serial, asset, model, ou, loc, user, status = 'ACTIVE') => ({ deviceId: id, serialNumber: serial, annotatedAssetId: asset, model, orgUnitPath: ou,
+    annotatedLocation: loc, annotatedUser: user, notes: '', status, osVersion: '142.0.7444.181', lastSync: new Date(Date.now() - 3600e3).toISOString(),
+    lastEnrollmentTime: '2024-08-12T14:03:00Z', autoUpdateExpiration: String(Date.UTC(2031, 5, 1)), recentUsers: [{ email: 'student' + id.slice(-2) + '@' + CONFIG.SCHOOL_DOMAIN }] });
+  const devs = [
+    mk('d-01', 'NXHQEAA0021234', '004512', 'Acer Chromebook 311 (C722)', '/Students/Grade 6', 'Room 204 cart', ''),
+    mk('d-02', '5CD1234XYZ', '003377', 'HP Chromebook 11 G9 EE', '/Students/Grade 7', 'Library', ''),
+    mk('d-03', 'R9HX0AB12C', '004890', 'Lenovo 100e Chromebook Gen 4', '/Students/Grade 8', 'Room 118', ''),
+    mk('d-04', 'NXHQEAA0029876', '004513', 'Acer Chromebook 311 (C722)', '/Repair', 'IT office', '', 'DISABLED')];
+  const res = [
+    [day(0.1), 'NXHQEAA0021234', 'PASS', '3 of 3', '', 'FAIL', '0 of 2', '#1: no sound; #2: no sound', 'FAIL', '004512', 'Student', 'Jordan Lee'],
+    [day(0.4), '5CD1234XYZ', 'PASS', '3 of 3', '', 'PASS', '2 of 2', '', 'PASS', '003377', 'Student', 'Maya Johnson'],
+    [day(1.2), 'R9HX0AB12C', 'FAIL', '0 of 3', '#1: image black; #2: image black; #3: image black', 'PASS', '2 of 2', '', 'FAIL', '004890', 'Student', 'Andre Williams'],
+    [day(2.5), 'NXHQEAA0029876', 'PASS', '3 of 3', '', 'PASS', '2 of 2', '', 'PASS', '004513', 'IT', 'IT check'],
+    [day(9), '5CD1234XYZ', 'FAIL', '2 of 3', '#3: image frozen', 'PASS', '2 of 2', '', 'FAIL', '003377', 'Student', 'Sofia Martinez'],
+    [day(12), 'R9HX0AB12C', 'PASS', '3 of 3', '', 'PASS', '2 of 2', '', 'PASS', '004890', 'IT', 'IT check']].reverse();   // the sheet keeps oldest first
+  const log = [[day(3), 'Update record', 'Location: "Room 204 cart"', 'Done', 'NXHQEAA0021234', '004512', 'd-01', 'it.demo@' + CONFIG.SCHOOL_DOMAIN]];
+  const wait = () => sleep(250);
+  const find = id => { const d = devs.find(x => x.deviceId === id); if (!d) throw new Error('Not found'); return d; };
+  return {
+    async getDevice(id){ await wait(); return structuredClone(find(id)); },
+    async findDevice(q){ await wait(); q = q.trim().toUpperCase();
+      const d = devs.find(x => x.serialNumber.toUpperCase() === q) || devs.find(x => x.annotatedAssetId.toUpperCase() === q);
+      if (!d) throw new Error('No Chromebook with serial number or asset ID "' + q + '" was found in Google Admin. (Demo: try 004512 or 5CD1234XYZ.)');
+      return structuredClone(d); },
+    async listOus(){ return ['/', '/Repair', '/Spare', '/Staff', '/Students', '/Students/Grade 6', '/Students/Grade 7', '/Students/Grade 8']; },
+    async patch(id, body){ await wait(); Object.assign(find(id), body); },
+    async move(id, ou){ await wait(); find(id).orgUnitPath = ou; },
+    async command(){ await wait(); return { commandId: 'demo-' + Date.now() }; },
+    async commandStatus(){ await wait(); return { state: 'EXECUTED_BY_CLIENT', commandResult: { result: 'SUCCESS' } }; },
+    async changeStatus(id, action){ await wait(); if (action === 'deprovision') devs.splice(devs.indexOf(find(id)), 1); else find(id).status = action === 'disable' ? 'DISABLED' : 'ACTIVE'; },
+    async readTab(tab){ await wait(); return tab === LOG_TAB ? [LOG_HEADERS, ...log] : [['Tested'], ...res]; },
+    async appendLog(row){ log.push(row); }
+  };
+})();
+const api = () => DEMO ? demo : real;
+
+async function busy(btn, label, fn){
+  const old = btn.textContent; btn.disabled = true; btn.textContent = label;
+  try{ return await fn(); } finally{ btn.disabled = false; btn.textContent = old; }
+}
+async function logAction(action, details, result, dev){
+  if (!DEMO && !IT_READY) return;
+  const when = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
+  try{ await api().appendLog([when, action, details || '', result, dev.serialNumber || '', dev.annotatedAssetId || '', dev.deviceId || '', staffEmail || '(unknown)']); }
+  catch(e){ amsg('adminMsg', action + ' was done, but it couldn’t be written to the Admin log: ' + e.message, 'bad'); }
+}
+
+/* ---------- Results tab ---------- */
+async function loadResults(){
+  amsg('resMsg', 'Loading results…', 'wait');
+  try{
+    const rows = await api().readTab('Results');
+    results = rows.slice(1).filter(r => r.length).reverse().slice(0, 500);
+    amsg('resMsg', results.length ? '' : 'No results yet.', 'wait');
+    renderResults();
+  }catch(e){ amsg('resMsg', e.message, 'bad'); }
+}
+function renderResults(){
+  const q = $('fSearch').value.trim().toUpperCase(), fr = $('fResult').value, fb = $('fBy').value;
+  const parsed = r => { const t = new Date(r[0]); return isNaN(t) ? null : t; };
+  const week = Date.now() - 7 * 86400000;
+  $('kTotal').textContent = results.length;
+  $('kPass').textContent = results.filter(r => r[8] === 'PASS').length;
+  $('kFail').textContent = results.filter(r => r[8] === 'FAIL').length;
+  $('kFail7').textContent = results.filter(r => r[8] === 'FAIL' && (parsed(r) || 0) >= week).length;
+  const tb = $('resTable').tBodies[0]; tb.textContent = '';
+  results.filter(r => (!q || [r[1], r[9], r[11]].some(v => (v || '').toUpperCase().includes(q))) && (!fr || r[8] === fr) && (!fb || r[10] === fb))
+    .forEach(r => {
+      const tr = el('tr', { className: 'click', title: 'Manage this Chromebook' });
+      const cell = (kids) => { const td = el('td'); kids.forEach(k => td.append(k)); tr.append(td); };
+      const score = (v, s, notes) => { const kids = [badge(v), s || '']; if (notes) kids.push(el('div', { className: 'muted', textContent: notes })); return kids; };
+      cell([r[0] || '']); cell([r[11] || '—']); cell([r[9] || '—']); cell([r[1] || '—']);
+      cell(score(r[2], r[3], r[4])); cell(score(r[5], r[6], r[7])); cell([badge(r[8])]); cell([r[10] || '']);
+      tr.onclick = () => { showTab('manage'); $('findQ').value = r[1] || r[9]; $('findGo').click(); };
+      tb.append(tr);
+    });
+}
+['fSearch', 'fResult', 'fBy'].forEach(id => $(id).addEventListener('input', renderResults));
+$('refreshBtn').onclick = loadResults;
+
+/* ---------- Admin log tab ---------- */
+async function loadLog(){
+  amsg('logMsg', 'Loading…', 'wait');
+  try{
+    const rows = (await api().readTab(LOG_TAB)).slice(1).filter(r => r.length).reverse().slice(0, 500);
+    const tb = $('logTable').tBodies[0]; tb.textContent = '';
+    rows.forEach(r => { const tr = el('tr'); [0, 1, 2, 3, 4, 5, 7].forEach(i => tr.append(el('td', { textContent: r[i] || '' }))); tb.append(tr); });
+    amsg('logMsg', rows.length ? '' : 'No admin actions logged yet.', 'wait');
+  }catch(e){ amsg('logMsg', e.message, 'bad'); }
+}
+$('logRefresh').onclick = loadLog;
+
+/* ---------- Manage tab ---------- */
+function fmtDate(v, dateOnly){
+  if (!v) return '';
+  const t = /^\d+$/.test(String(v)) ? new Date(Number(v)) : new Date(v);
+  if (isNaN(t)) return String(v);
+  return dateOnly ? t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                  : t.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+const devName = () => device ? 'Chromebook ' + (device.annotatedAssetId || device.serialNumber) : 'this Chromebook';
+
+$('findGo').onclick = () => busy($('findGo'), 'Finding…', async () => {
+  const q = $('findQ').value.trim();
+  if (!q){ amsg('adminMsg', 'Type a serial number or asset ID.', 'bad'); return; }
+  amsg('adminMsg', 'Searching Google Admin…', 'wait'); amsg('cmdMsg', '');
+  try{
+    const [d, ous] = await Promise.all([api().findDevice(q), adminOus.length ? adminOus : api().listOus()]);
+    adminOus = ous; renderDevice(d); $('devPanel').classList.remove('hidden'); amsg('adminMsg', '');
+  }catch(e){ $('devPanel').classList.add('hidden'); amsg('adminMsg', e.message, 'bad'); }
+});
+$('findQ').addEventListener('keydown', e => { if (e.key === 'Enter') $('findGo').click(); });
+
+function renderDevice(d){
+  device = d;
+  $('devHead').textContent = 'Chromebook ' + (d.annotatedAssetId ? d.annotatedAssetId + ' · ' : '') + d.serialNumber;
+  const rows = [['Model', d.model], ['Serial number', d.serialNumber], ['Status', d.status], ['Organizational unit', d.orgUnitPath],
+    ['ChromeOS version', d.osVersion], ['Last sync', fmtDate(d.lastSync)], ['Auto-update through', fmtDate(d.autoUpdateThrough || d.autoUpdateExpiration, true)],
+    ['Enrolled', fmtDate(d.lastEnrollmentTime)], ['Recent users', (d.recentUsers || []).slice(0, 5).map(u => u.email || u.type || '').filter(Boolean).join(', ')]];
+  const t = $('devTable'); t.textContent = '';
+  rows.forEach(([k, v]) => {
+    const tr = t.insertRow(); tr.append(el('th', { textContent: k })); const td = tr.insertCell();
+    if (k === 'Status' && v) td.append(el('span', { className: 'badge ' + (v === 'ACTIVE' ? 'pass' : 'fail'), textContent: v }));
+    else td.textContent = v || '—';
+  });
+  $('recAsset').value = d.annotatedAssetId || ''; $('recLoc').value = d.annotatedLocation || ''; $('recUser').value = d.annotatedUser || ''; $('recNotes').value = d.notes || '';
+  const sel = $('recOu'); sel.textContent = '';
+  const ous = adminOus.length ? [...adminOus] : [d.orgUnitPath]; if (!ous.includes(d.orgUnitPath)) ous.unshift(d.orgUnitPath);
+  ous.forEach(p => sel.append(el('option', { value: p, textContent: p }))); sel.value = d.orgUnitPath; sel.disabled = !adminOus.length;
+  const disabled = d.status === 'DISABLED';
+  $('actDisable').classList.toggle('hidden', disabled); $('actReenable').classList.toggle('hidden', !disabled);
+}
+
+$('recSave').onclick = () => busy($('recSave'), 'Saving…', async () => {
+  amsg('adminMsg', '');
+  try{
+    const d = device, body = {}, changed = [];
+    [['recAsset', 'annotatedAssetId', 'Asset ID'], ['recLoc', 'annotatedLocation', 'Location'], ['recUser', 'annotatedUser', 'Assigned user'], ['recNotes', 'notes', 'Notes']]
+      .forEach(([id, k, label]) => { const v = $(id).value.trim().slice(0, 500); if (v !== (d[k] || '')){ body[k] = v; changed.push(label + ': "' + v + '"'); } });
+    if (Object.keys(body).length) await api().patch(d.deviceId, body);
+    const ou = $('recOu').value;
+    if (ou && ou !== d.orgUnitPath){ await api().move(d.deviceId, ou); changed.push('Moved to ' + ou); }
+    if (!changed.length){ amsg('adminMsg', 'Nothing changed.', 'wait'); return; }
+    renderDevice(await api().getDevice(d.deviceId));
+    amsg('adminMsg', '✓ Saved to Google Admin.', 'ok');
+    await logAction('Update record', changed.join('; '), 'Done', device);
+  }catch(e){ amsg('adminMsg', e.message, 'bad'); }
+});
+
+function confirmBox({ title, body, ok, word }){
+  const name = devName();
+  title = title.replace('this Chromebook', name);
+  body = body.replace(/^This Chromebook|^The Chromebook/, name).replace(/this Chromebook/g, name);
+  return new Promise(resolve => {
+    $('cTitle').textContent = title; $('cBody').textContent = body; $('cOk').textContent = ok;
+    $('cTypeWrap').classList.toggle('hidden', !word); $('cWord').textContent = word || ''; $('cType').value = '';
+    $('cOk').disabled = !!word;
+    $('cType').oninput = () => { $('cOk').disabled = $('cType').value.trim().toUpperCase() !== word; };
+    const done = v => { $('confirmModal').classList.add('hidden'); resolve(v); };
+    $('cCancel').onclick = () => done(false); $('cOk').onclick = () => done(true);
+    $('confirmModal').classList.remove('hidden'); (word ? $('cType') : $('cCancel')).focus();
+  });
+}
+
+const CMD = {
+  REBOOT: { title: 'Reboot this Chromebook?', ok: 'Reboot', label: 'Reboot', body: 'It restarts within a few minutes, as soon as it picks up the command. Anything unsaved is lost.' },
+  WIPE_USERS: { title: 'Wipe all user profiles?', ok: 'Wipe users', label: 'Wipe user profiles', word: 'WIPE',
+    body: 'Every user’s local files, settings and sign-ins are removed from this Chromebook. It stays enrolled and keeps school policies.' },
+  REMOTE_POWERWASH: { title: 'Powerwash this Chromebook?', ok: 'Powerwash', label: 'Powerwash', word: 'POWERWASH',
+    body: 'This Chromebook is erased and reset to factory settings within a few minutes. It re-enrolls in the school domain automatically when it next connects to Wi-Fi.' }
+};
+const STATE = { PENDING: 'Waiting for the Chromebook to pick up the command…', SENT_TO_CLIENT: 'Sent to the Chromebook…',
+  ACKED_BY_CLIENT: 'The Chromebook received the command…', EXPIRED: 'The command expired before the Chromebook picked it up. Check that it is online and try again.',
+  CANCELLED: 'The command was cancelled.' };
+document.querySelectorAll('[data-cmd]').forEach(btn => btn.onclick = async () => {
+  const type = btn.dataset.cmd, c = CMD[type], dev = device;
+  if (!await confirmBox(c)) return;
+  await busy(btn, 'Sending…', async () => {
+    try{
+      const { commandId } = await api().command(dev.deviceId, type);
+      amsg('cmdMsg', c.ok + ' sent. ' + STATE.PENDING, 'wait');
+      await logAction(c.label, 'Command ID ' + commandId, 'Sent', dev);
+      pollCommand(dev.deviceId, commandId, c.ok);
+    }catch(e){ amsg('cmdMsg', e.message, 'bad'); }
+  });
+});
+async function pollCommand(id, cid, label){
+  for (let i = 0; i < 36; i++){
+    await sleep(DEMO ? 1500 : 5000);
+    if (!staffEmail) return;
+    try{
+      const s = await api().commandStatus(id, cid);
+      if (s.state === 'EXECUTED_BY_CLIENT'){ const r = s.commandResult || {};
+        amsg('cmdMsg', r.result === 'FAILURE' ? label + ' failed: ' + (r.errorMessage || 'the Chromebook reported an error.') : '✓ ' + label + ' done.', r.result === 'FAILURE' ? 'bad' : 'ok'); return; }
+      const end = /EXPIRED|CANCELLED/.test(s.state);
+      amsg('cmdMsg', label + ': ' + (STATE[s.state] || s.state), end ? 'bad' : 'wait'); if (end) return;
+    }catch(e){ /* the Chromebook may be restarting; keep trying */ }
+  }
+  amsg('cmdMsg', label + ' is still pending. Check Google Admin later.', 'wait');
+}
+
+const STATUS = {
+  disable: { title: 'Disable this Chromebook?', ok: 'Disable', label: 'Disable', word: 'DISABLE',
+    body: 'The Chromebook is locked and shows a "return to school" message until someone re-enables it.' },
+  reenable: { title: 'Re-enable this Chromebook?', ok: 'Re-enable', label: 'Re-enable', body: 'The Chromebook can be used again.' },
+  deprovision: { title: 'Deprovision this Chromebook?', ok: 'Deprovision', label: 'Deprovision', word: 'DEPROVISION',
+    body: 'The Chromebook is removed from Google Admin. School policies stop applying, and it can’t be managed until it is enrolled again. Use this only when retiring or replacing it.' }
+};
+document.querySelectorAll('[data-status]').forEach(btn => btn.onclick = async () => {
+  const action = btn.dataset.status, reason = $('depReason').value, dev = device, c = STATUS[action];
+  if (action === 'deprovision' && !reason){ amsg('adminMsg', 'Choose a deprovision reason first.', 'bad'); $('depReason').focus(); return; }
+  if (!await confirmBox(c)) return;
+  await busy(btn, 'Working…', async () => {
+    try{
+      await api().changeStatus(dev.deviceId, action, reason);
+      amsg('adminMsg', '✓ ' + c.label + ' done.', 'ok');
+      await logAction(c.label, reason ? 'Reason: ' + reason : '', 'Done', dev);
+      if (action === 'deprovision'){ $('devPanel').classList.add('hidden'); device = null; return; }
+      renderDevice(await api().getDevice(dev.deviceId));
+    }catch(e){ amsg('adminMsg', e.message, 'bad'); }
+  });
+});
+
+/* ---------- Help: per-device test link ---------- */
+function makeLink(){
+  const u = new URL(location.href); u.search = ''; u.hash = '';
+  const p = new URLSearchParams(); if ($('lkAsset').value.trim()) p.set('asset', $('lkAsset').value.trim()); if ($('lkSerial').value.trim()) p.set('serial', $('lkSerial').value.trim().toUpperCase());
+  $('lkOut').value = u.toString() + (p.toString() ? '?' + p : '') + '#test';
+}
+['lkAsset', 'lkSerial'].forEach(id => $(id).addEventListener('input', makeLink));
+$('lkOut').addEventListener('focus', e => e.target.select());
+makeLink();
+
+route();
+</script>
+</body>
+</html>
