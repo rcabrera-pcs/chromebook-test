@@ -138,6 +138,7 @@
       <input id="asset" autocomplete="off" placeholder="From the school asset tag, if there is one">
     </label>
     <p id="fieldErr" class="msg bad hidden"></p>
+    <p id="autoDiag" class="muted hidden" style="font-size:13px;border-top:1px solid var(--line);padding-top:10px"></p>
     <p class="muted">The test checks the camera 3 times and the microphone 2 times, then sends the result to the school’s IT team. When Chrome asks, click <b>Allow</b> for the camera and microphone.</p>
     <div class="center"><button class="primary big" id="startBtn">Start test</button></div>
   </div>
@@ -386,27 +387,42 @@ const errText = e => e.name === 'NotAllowedError' ? 'Permission blocked' : e.nam
    Otherwise the student types their name and the serial number. */
 let studentEmail = '';
 function askHelper(){
+  // Answers { status, serial, asset, email }. status: ok | no-id | no-extension | no-answer
   return new Promise(resolve => {
-    if (CONFIG.SIMULATE_HARDWARE) return setTimeout(() => resolve({ ok: true, serial: 'NXHQEAA0021234', asset: '004512', email: 'jordan.lee@' + CONFIG.SCHOOL_DOMAIN }), 400);
-    const id = CONFIG.HELPER_EXTENSION_ID;
-    if (!id || /PASTE/.test(id) || !window.chrome?.runtime?.sendMessage) return resolve(null);
-    const timer = setTimeout(() => resolve(null), 2500);
+    if (CONFIG.SIMULATE_HARDWARE) return setTimeout(() => resolve({ status: 'ok', serial: 'NXHQEAA0021234', asset: '004512', email: 'jordan.lee@' + CONFIG.SCHOOL_DOMAIN }), 400);
+    const id = (CONFIG.HELPER_EXTENSION_ID || '').trim();
+    if (!/^[a-p]{32}$/.test(id)) return resolve({ status: 'no-id' });
+    // chrome.runtime only exists on this page if an installed extension lists this site address
+    if (!window.chrome?.runtime?.sendMessage) return resolve({ status: 'no-extension' });
+    const timer = setTimeout(() => resolve({ status: 'no-answer' }), 3000);
     try{
       chrome.runtime.sendMessage(id, { type: 'device-info' }, r => {
-        clearTimeout(timer); void chrome.runtime.lastError;
-        resolve(r && r.ok && r.serial ? r : null);
+        clearTimeout(timer);
+        const err = chrome.runtime.lastError;
+        resolve(!err && r && r.ok ? { status: 'ok', ...r } : { status: 'no-answer', error: err?.message || '' });
       });
-    }catch(e){ clearTimeout(timer); resolve(null); }
+    }catch(e){ clearTimeout(timer); resolve({ status: 'no-answer', error: e.message }); }
   });
 }
-(async function autoSerial(){
+const AUTO_REASON = {
+  'no-id': 'the site’s settings don’t have the student extension’s item ID (HELPER_EXTENSION_ID)',
+  'no-extension': 'the school’s Chromebook extension isn’t installed on this Chromebook, or it doesn’t list this site’s address',
+  'no-answer': 'the school’s Chromebook extension didn’t answer: check that the item ID in the site settings matches the installed extension, and that it is version 3.4 or later'
+};
+(async function autoFill(){
   const info = await askHelper();
-  if (info?.email){
+  const got = info.status === 'ok';
+  if (got && info.email){
     studentEmail = String(info.email).slice(0, 120); $('studentEmail').value = studentEmail;
     $('acctBox').classList.remove('hidden'); $('nameBox').classList.add('hidden');
   }
+  let why = '';
+  if (!got) why = AUTO_REASON[info.status] || 'unknown';
+  else if (!info.serial && !info.email) why = 'the extension answered, but Chrome gave it no serial number or account. The Chromebook must be school-enrolled, the student signed in with a ' + CONFIG.SCHOOL_DOMAIN + ' account, and the extension force-installed from Google Admin';
+  else if (!info.serial) why = 'the extension answered, but Chrome gave it no serial number. The Chromebook must be school-enrolled, signed in with a ' + CONFIG.SCHOOL_DOMAIN + ' account, and the extension force-installed from Google Admin';
+  if (why){ $('autoDiag').textContent = 'Why some fields aren’t filled in automatically (for IT): ' + why + '.'; $('autoDiag').classList.remove('hidden'); }
   if ($('serial').readOnly) return;                       // already filled in from an IT link
-  if (info){
+  if (got && info.serial){
     $('serial').value = String(info.serial).slice(0, 60); $('serial').readOnly = true;
     $('serialSrc').textContent = '(read from this Chromebook)'; $('serialSrc').style.color = 'var(--ok)';
     if (info.asset && !$('asset').value){ $('asset').value = String(info.asset).slice(0, 60); $('assetSrc').textContent = '(from Google Admin)'; $('assetSrc').style.color = 'var(--ok)'; }
