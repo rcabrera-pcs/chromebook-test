@@ -353,12 +353,13 @@
    SETTINGS — the only part of this page IT needs to edit (see the setup guide)
    ===================================================================== */
 const CONFIG = {
-  SCHOOL_DOMAIN: 'paulcharter.org',
+  SCHOOL_DOMAIN: 'paulcharter.org',            // staff accounts (only these can open the IT area)
+  STUDENT_DOMAIN: 'students.paulcharter.org',  // student accounts (they can run the test; never the IT area)
   // The results web app (Apps Script → Deploy → Web app URL)
   RESULTS_URL: 'https://script.google.com/macros/s/AKfycbxJhs5XkPWk8mP3gM-Dq8I_jWNgYxD-4Ex4Z3TBWa7lmgdRRmICUz8fMVLAmaIDR_Df4g/exec',
   // IT Tools web app link (Apps Script, from the Chromebook IT Management sheet). When set, the IT staff
   // button opens it, and the sign-in settings below are not needed.
-  IT_TOOLS_URL: 'https://script.google.com/a/macros/paulcharter.org/s/AKfycbw9KVf6Y07faHLOZ-lW4-TeMeiXCnaFTUK_67tzzn1khYswtdWnB3lvJgCcdLJTujEF/exec',
+  IT_TOOLS_URL: 'PASTE_IT_TOOLS_WEB_APP_LINK_HERE',
   // Only if you do not use the IT Tools web app: Google Cloud → OAuth client ID of type "Web application"
   OAUTH_CLIENT_ID: 'PASTE_WEB_CLIENT_ID_HERE.apps.googleusercontent.com',
   // The results sheet ID: the part of its address between /d/ and /edit
@@ -420,7 +421,7 @@ let studentEmail = '';
 function askHelper(){
   // Answers { status, serial, asset, email }. status: ok | no-id | no-extension | no-answer
   return new Promise(resolve => {
-    if (CONFIG.SIMULATE_HARDWARE) return setTimeout(() => resolve({ status: 'ok', serial: 'NXHQEAA0021234', asset: '004512', email: 'jordan.lee@' + CONFIG.SCHOOL_DOMAIN }), 400);
+    if (CONFIG.SIMULATE_HARDWARE) return setTimeout(() => resolve({ status: 'ok', serial: 'NXHQEAA0021234', asset: '004512', email: 'jordan.lee@' + CONFIG.STUDENT_DOMAIN }), 400);
     const id = (CONFIG.HELPER_EXTENSION_ID || '').trim();
     if (!/^[a-p]{32}$/.test(id)) return resolve({ status: 'no-id' });
     // chrome.runtime only exists on this page if an installed extension lists this site address
@@ -449,8 +450,8 @@ const AUTO_REASON = {
   }
   let why = '';
   if (!got) why = AUTO_REASON[info.status] || 'unknown';
-  else if (!info.serial && !info.email) why = 'the extension answered, but Chrome gave it no serial number or account. The Chromebook must be school-enrolled, the student signed in with a ' + CONFIG.SCHOOL_DOMAIN + ' account, and the extension force-installed from Google Admin';
-  else if (!info.serial) why = 'the extension answered, but Chrome gave it no serial number. The Chromebook must be school-enrolled, signed in with a ' + CONFIG.SCHOOL_DOMAIN + ' account, and the extension force-installed from Google Admin';
+  else if (!info.serial && !info.email) why = 'the extension answered, but Chrome gave it no serial number or account. The Chromebook must be school-enrolled, the student signed in with a school account (@' + CONFIG.STUDENT_DOMAIN + ' or @' + CONFIG.SCHOOL_DOMAIN + '), and the extension force-installed from Google Admin';
+  else if (!info.serial) why = 'the extension answered, but Chrome gave it no serial number. The Chromebook must be school-enrolled, signed in with a school account (@' + CONFIG.STUDENT_DOMAIN + ' or @' + CONFIG.SCHOOL_DOMAIN + '), and the extension force-installed from Google Admin';
   if (why){ $('autoDiag').textContent = 'Why some fields aren’t filled in automatically (for IT): ' + why + '.'; $('autoDiag').classList.remove('hidden'); }
   if ($('serial').readOnly) return;                       // already filled in from an IT link
   if (got && info.serial){
@@ -643,8 +644,9 @@ $('signInBtn').onclick = () => busy($('signInBtn'), 'Signing in…', async () =>
       // and Google Admin itself (students and other staff have no Chromebook admin role).
       const refuse = msg => { google.accounts.oauth2.revoke(token, () => {}); token = ''; staffEmail = ''; throw new Error(msg); };
       const email = staffEmail.toLowerCase();
-      if (!email.endsWith('@' + CONFIG.SCHOOL_DOMAIN))
-        refuse('Use your school staff account (@' + CONFIG.SCHOOL_DOMAIN + ').');
+      if (!email.endsWith('@' + CONFIG.SCHOOL_DOMAIN))      // @students.paulcharter.org doesn't match: students never get in
+        refuse(email.endsWith('@' + CONFIG.STUDENT_DOMAIN) ? 'This area is only for the school’s IT staff. Student accounts can run the test, but can’t open IT tools.'
+                                                           : 'Use your school staff account (@' + CONFIG.SCHOOL_DOMAIN + ').');
       if (CONFIG.IT_STAFF_EMAILS.length && !CONFIG.IT_STAFF_EMAILS.map(e => e.toLowerCase()).includes(email))
         refuse('This area is only for the school’s IT staff. ' + staffEmail + ' isn’t on the IT staff list.');
       try{ await gapi('GET', ADMIN_API + 'devices/chromeos?maxResults=1'); }
@@ -737,18 +739,18 @@ const demo = (() => {
   const day = n => { const d = new Date(Date.now() - n * 86400000); return d.toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
   const mk = (id, serial, asset, model, ou, loc, user, status = 'ACTIVE') => ({ deviceId: id, serialNumber: serial, annotatedAssetId: asset, model, orgUnitPath: ou,
     annotatedLocation: loc, annotatedUser: user, notes: '', status, osVersion: '142.0.7444.181', lastSync: new Date(Date.now() - 3600e3).toISOString(),
-    lastEnrollmentTime: '2024-08-12T14:03:00Z', autoUpdateExpiration: String(Date.UTC(2031, 5, 1)), recentUsers: [{ email: 'student' + id.slice(-2) + '@' + CONFIG.SCHOOL_DOMAIN }] });
+    lastEnrollmentTime: '2024-08-12T14:03:00Z', autoUpdateExpiration: String(Date.UTC(2031, 5, 1)), recentUsers: [{ email: 'student' + id.slice(-2) + '@' + CONFIG.STUDENT_DOMAIN }] });
   const devs = [
     mk('d-01', 'NXHQEAA0021234', '004512', 'Acer Chromebook 311 (C722)', '/Students/Grade 6', 'Room 204 cart', ''),
     mk('d-02', '5CD1234XYZ', '003377', 'HP Chromebook 11 G9 EE', '/Students/Grade 7', 'Library', ''),
     mk('d-03', 'R9HX0AB12C', '004890', 'Lenovo 100e Chromebook Gen 4', '/Students/Grade 8', 'Room 118', ''),
     mk('d-04', 'NXHQEAA0029876', '004513', 'Acer Chromebook 311 (C722)', '/Repair', 'IT office', '', 'DISABLED')];
   const res = [
-    [day(0.1), 'NXHQEAA0021234', 'PASS', '3 of 3', '', 'FAIL', '0 of 2', '#1: no sound; #2: no sound', 'FAIL', '004512', 'Student', 'jordan.lee@' + CONFIG.SCHOOL_DOMAIN, ''],
-    [day(0.4), '5CD1234XYZ', 'PASS', '3 of 3', '', 'PASS', '2 of 2', '', 'PASS', '003377', 'Student', 'maya.johnson@' + CONFIG.SCHOOL_DOMAIN, ''],
-    [day(1.2), 'R9HX0AB12C', 'FAIL', '0 of 3', '#1: image black; #2: image black; #3: image black', 'PASS', '2 of 2', '', 'FAIL', '004890', 'Student', 'andre.williams@' + CONFIG.SCHOOL_DOMAIN, ''],
+    [day(0.1), 'NXHQEAA0021234', 'PASS', '3 of 3', '', 'FAIL', '0 of 2', '#1: no sound; #2: no sound', 'FAIL', '004512', 'Student', 'jordan.lee@' + CONFIG.STUDENT_DOMAIN, ''],
+    [day(0.4), '5CD1234XYZ', 'PASS', '3 of 3', '', 'PASS', '2 of 2', '', 'PASS', '003377', 'Student', 'maya.johnson@' + CONFIG.STUDENT_DOMAIN, ''],
+    [day(1.2), 'R9HX0AB12C', 'FAIL', '0 of 3', '#1: image black; #2: image black; #3: image black', 'PASS', '2 of 2', '', 'FAIL', '004890', 'Student', 'andre.williams@' + CONFIG.STUDENT_DOMAIN, ''],
     [day(2.5), 'NXHQEAA0029876', 'PASS', '3 of 3', '', 'PASS', '2 of 2', '', 'PASS', '004513', 'IT', 'it.demo@' + CONFIG.SCHOOL_DOMAIN, ''],
-    [day(9), '5CD1234XYZ', 'FAIL', '2 of 3', '#3: image frozen', 'PASS', '2 of 2', '', 'FAIL', '003377', 'Student', 'sofia.martinez@' + CONFIG.SCHOOL_DOMAIN, ''],
+    [day(9), '5CD1234XYZ', 'FAIL', '2 of 3', '#3: image frozen', 'PASS', '2 of 2', '', 'FAIL', '003377', 'Student', 'sofia.martinez@' + CONFIG.STUDENT_DOMAIN, ''],
     [day(12), 'R9HX0AB12C', 'PASS', '3 of 3', '', 'PASS', '2 of 2', '', 'PASS', '004890', 'IT', 'it.demo@' + CONFIG.SCHOOL_DOMAIN, '']].reverse();   // the sheet keeps oldest first
   const log = [[day(3), 'Update record', 'Location: "Room 204 cart"', 'Done', 'NXHQEAA0021234', '004512', 'd-01', 'it.demo@' + CONFIG.SCHOOL_DOMAIN]];
   const wait = () => sleep(250);
