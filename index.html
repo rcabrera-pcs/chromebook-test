@@ -187,7 +187,8 @@
   </div>
   <div class="card narrow hidden" id="itSetup">
     <h2>IT tools aren’t set up yet</h2>
-    <p>This copy of the site doesn’t have its Google sign-in client ID and results sheet ID yet. Add them at the top of the page’s code (see the setup guide), or try the tools with sample data.</p>
+    <p>The IT staff button needs one setting in this page’s <b>SETTINGS</b> block: <code>IT_TOOLS_URL</code> = the link of the IT Tools web app (from the Chromebook IT Management sheet: Extensions → Apps Script → Deploy → Manage deployments → Web app URL, ending in /exec).</p>
+    <p class="muted" id="itMissing"></p>
     <div class="row" style="justify-content:flex-start"><a href="?demo=1#it"><button class="primary">Try the demo</button></a></div>
   </div>
 
@@ -299,6 +300,15 @@
   </div>
 </section>
 
+<!-- ================= SETUP CHECK (#check, for IT) ================= -->
+<section id="v-check" class="view hidden">
+ <div class="narrow"><div class="card">
+  <h1>Setup check</h1>
+  <p class="muted">For IT: what this copy of the site is set to. Open it on a student Chromebook to check the extension too.</p>
+  <table class="kv" id="checkTable"></table>
+ </div></div>
+</section>
+
 <!-- ================= ABOUT ================= -->
 <section id="v-about" class="view hidden">
  <div class="narrow">
@@ -380,6 +390,10 @@ const params = new URLSearchParams(location.search);
 const IT_READY = !/PASTE/.test(CONFIG.OAUTH_CLIENT_ID + CONFIG.SHEET_ID);
 const DEMO = CONFIG.FORCE_DEMO || params.get('demo') === '1';
 if (DEMO) $('demoBanner').classList.remove('hidden');
+if (CONFIG.FORCE_DEMO && !/claude\.ai|claudeusercontent|localhost/.test(location.hostname)){
+  $('demoBanner').textContent = 'This is the DEMO copy of the site (FORCE_DEMO is on), so nothing is ever sent. Upload index.html (not demo-preview.html), or set FORCE_DEMO and SIMULATE_HARDWARE to false in the settings.';
+  $('demoBanner').style.borderColor = 'var(--bad)'; $('demoBanner').style.color = 'var(--bad)';
+}
 const amsg = (id, text, cls = '') => { $(id).textContent = text; $(id).className = 'msg ' + cls; };
 const el = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); kids.forEach(k => e.append(k)); return e; };
 const badge = v => el('span', { className: 'badge ' + (v === 'PASS' ? 'pass' : v === 'FAIL' ? 'fail' : 'neutral'), textContent: v || '—' });
@@ -387,13 +401,39 @@ const badge = v => el('span', { className: 'badge ' + (v === 'PASS' ? 'pass' : v
 /* ---------------- Router ---------------- */
 function route(){
   const v = (location.hash.replace('#', '') || 'home').split(/[/?]/)[0];
-  const view = ['home', 'test', 'it', 'about'].includes(v) ? v : 'home';
+  const view = ['home', 'test', 'it', 'about', 'check'].includes(v) ? v : 'home';
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('hidden', s.id !== 'v-' + view));
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === view));
   if (view === 'it') itEnter();
+  if (view === 'check') runCheck();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
+
+/* ---------- #check: settings and live tests ---------- */
+async function runCheck(){
+  const t = $('checkTable'); t.textContent = '';
+  const row = (k, ok, text) => { const tr = t.insertRow(); tr.append(el('th', { textContent: k })); const td = tr.insertCell();
+    td.append(el('span', { className: 'badge ' + (ok === true ? 'pass' : ok === false ? 'fail' : 'neutral'), textContent: ok === true ? 'OK' : ok === false ? 'FIX' : 'INFO' }), ' ' + text); return td; };
+  row('Demo copy', !CONFIG.FORCE_DEMO, CONFIG.FORCE_DEMO ? 'FORCE_DEMO is on: this copy never sends anything. Upload index.html instead.' : 'Off (real site).');
+  const urlOk = /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(CONFIG.RESULTS_URL);
+  const live = row('Results link', urlOk ? null : false, urlOk ? 'Testing…' : 'RESULTS_URL is not a web app link ending in /exec.');
+  if (urlOk){
+    try{ const r = await fetch(CONFIG.RESULTS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: '{"check":true}' });
+      const j = await r.json(); live.firstChild.className = 'badge ' + (j.ok === false ? 'pass' : 'fail'); live.firstChild.textContent = j.ok === false ? 'OK' : 'FIX';
+      live.lastChild.textContent = j.ok === false ? ' Reachable, and it refused a test message as it should (nothing was saved).' : ' Unexpected answer: ' + JSON.stringify(j).slice(0, 80); }
+    catch(e){ live.firstChild.className = 'badge fail'; live.firstChild.textContent = 'FIX'; live.lastChild.textContent = ' Not reachable from this page: check the link and that its access is Anyone.'; }
+  }
+  const idOk = /^[a-p]{32}$/.test((CONFIG.HELPER_EXTENSION_ID || '').trim());
+  row('Student extension ID', idOk, idOk ? CONFIG.HELPER_EXTENSION_ID : 'HELPER_EXTENSION_ID is not set: the serial number and student account won’t fill in.');
+  const info = await askHelper();
+  row('Student extension on this device', info.status === 'ok' ? true : null, info.status === 'ok'
+    ? 'Answered (version ' + (info.version || '?') + '): serial ' + (info.serial || 'not given') + ', account ' + (info.email || 'not given') + '.'
+    : 'Not answering here (' + (AUTO_REASON[info.status] || info.status) + '). Normal on a computer; on a student Chromebook it should answer.');
+  const itOk = /^https:\/\/script\.google\.com\//.test(CONFIG.IT_TOOLS_URL);
+  row('IT Tools link', itOk, itOk ? CONFIG.IT_TOOLS_URL : 'IT_TOOLS_URL is not set: the IT staff button can’t open IT Tools.');
+  row('Page address', /^https:/.test(location.protocol) ? true : false, location.origin + (/^https:/.test(location.protocol) ? '' : ' — must be https for the camera.'));
+}
 
 /* =====================================================================
    STUDENT TEST
@@ -567,21 +607,20 @@ async function sendReport(){
   const st = $('saveStatus'); $('retryBtn').classList.add('hidden');
   st.textContent = 'Sending the result…'; st.style.color = 'var(--muted)';
   if (DEMO){ await sleep(500); st.textContent = '✓ Result sent to the IT team (demo — nothing was sent)'; st.style.color = 'var(--ok)'; return; }
-  const opts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(lastResult) };
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(CONFIG.RESULTS_URL)){
+    st.textContent = 'This copy of the site has no valid RESULTS_URL in its settings, so the result can’t be sent. Tell the IT office.'; st.style.color = 'var(--bad)'; return;
+  }
   try{
-    let ok;
-    try{
-      const r = await fetch(CONFIG.RESULTS_URL, opts);
-      const j = await r.json(); ok = !!j.ok;
-    }catch(e){
-      // Some networks block reading the reply; send it anyway (the reply can't be read then).
-      await fetch(CONFIG.RESULTS_URL, { ...opts, mode: 'no-cors' }); ok = true;
-    }
-    if (!ok) throw new Error('rejected');
+    // Sent ONCE. The results script answers {ok:true} or {ok:false}.
+    const r = await fetch(CONFIG.RESULTS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(lastResult) });
+    const j = await r.json().catch(() => null);
+    if (j && j.ok === false) throw Object.assign(new Error('rejected'), { rejected: true });
     st.textContent = '✓ Result sent to the IT team'; st.style.color = 'var(--ok)';
   }catch(e){
-    st.textContent = 'Could not send the result — check the internet connection.'; st.style.color = 'var(--bad)';
-    $('retryBtn').classList.remove('hidden');
+    st.textContent = e.rejected ? 'The results sheet didn’t accept this result. Tell the IT office (the results script may be out of date).'
+                                : 'Could not send the result — check the internet connection.';
+    st.style.color = 'var(--bad)';
+    if (!e.rejected) $('retryBtn').classList.remove('hidden');
   }
 }
 $('retryBtn').onclick = sendReport;
@@ -606,7 +645,10 @@ let adminOus = [], device = null, results = [];
 const IT_TOOLS = /^https:\/\/script\.google\.com\//.test(CONFIG.IT_TOOLS_URL) ? CONFIG.IT_TOOLS_URL : '';
 function itEnter(){
   if (IT_TOOLS && !DEMO){ $('itLinkA').href = IT_TOOLS; $('itLink').classList.remove('hidden'); return; }
-  if (!IT_READY && !DEMO){ $('itSetup').classList.remove('hidden'); return; }
+  if (!IT_READY && !DEMO){
+    $('itMissing').textContent = 'Now: IT_TOOLS_URL = ' + (CONFIG.IT_TOOLS_URL || '(empty)') + (/^https:\/\/script\.google\.com\//.test(CONFIG.IT_TOOLS_URL) ? '' : '  ← not a script.google.com link yet');
+    $('itSetup').classList.remove('hidden'); return;
+  }
   $('itSetup').classList.add('hidden');
   if (token || (DEMO && staffEmail)) return;
   $('itSignIn').classList.remove('hidden');
