@@ -118,7 +118,7 @@
     <h1>Is your Chromebook working?</h1>
     <p class="muted" style="font-size:16px;margin-top:0">A quick check of the camera and microphone. It takes about a minute, and the result goes straight to the school’s IT team.</p>
     <div class="choices" style="margin-top:22px">
-      <a class="choice" href="#test"><b>Test my Chromebook</b>For students and staff. On a school Chromebook your account and the serial number fill in by themselves.<br><span class="go">Start the test →</span></a>
+      <a class="choice" href="#test"><b>Test my Chromebook</b>For students and staff. Type your name; on a school Chromebook your account and the serial number fill in by themselves.<br><span class="go">Start the test →</span></a>
       <a class="choice it" href="#it"><b>IT staff</b>See every result, find any school Chromebook, and update, reboot, wipe or powerwash it with your school Google account.<br><span class="go">Open IT tools →</span></a>
     </div>
     <p class="muted" style="margin-top:22px">No pictures, video or sound are recorded or sent. <a href="#about">How the test works and what is shared</a>.</p>
@@ -162,7 +162,7 @@
     <div id="overall"></div>
     <p id="saveStatus" class="center" style="font-weight:600;margin:10px 0 0"></p>
     <table class="kv" style="margin-top:12px">
-      <tr><th>Student</th><td id="rName"></td></tr>
+      <tr><th>Run by</th><td id="rName"></td></tr>
       <tr><th>Serial number</th><td id="rSerial"></td></tr>
       <tr><th>Asset number</th><td id="rAsset"></td></tr>
       <tr><th>Tested</th><td id="rTime"></td></tr>
@@ -224,7 +224,7 @@
         <button id="refreshBtn">Refresh</button>
       </div>
       <p class="msg" id="resMsg"></p>
-      <div class="scroll"><table class="data" id="resTable"><thead><tr><th>Tested</th><th>Student</th><th>Asset</th><th>Serial</th><th>Camera</th><th>Microphone</th><th>Overall</th><th>Run by</th></tr></thead><tbody></tbody></table></div>
+      <div class="scroll"><table class="data" id="resTable"><thead><tr><th>Tested</th><th>Run by</th><th>Asset</th><th>Serial</th><th>Camera</th><th>Microphone</th><th>Overall</th><th>Run by</th></tr></thead><tbody></tbody></table></div>
       <p class="muted">Click a row to manage that Chromebook. Showing the newest 500 results.</p>
     </div>
 
@@ -369,7 +369,7 @@ const CONFIG = {
   RESULTS_URL: 'https://script.google.com/macros/s/AKfycbxJhs5XkPWk8mP3gM-Dq8I_jWNgYxD-4Ex4Z3TBWa7lmgdRRmICUz8fMVLAmaIDR_Df4g/exec',
   // IT Tools web app link (Apps Script, from the Chromebook IT Management sheet). When set, the IT staff
   // button opens it, and the sign-in settings below are not needed.
-  IT_TOOLS_URL: 'https://script.google.com/a/macros/paulcharter.org/s/AKfycbw9KVf6Y07faHLOZ-lW4-TeMeiXCnaFTUK_67tzzn1khYswtdWnB3lvJgCcdLJTujEF/exec',
+  IT_TOOLS_URL: 'PASTE_IT_TOOLS_WEB_APP_LINK_HERE',
   // Only if you do not use the IT Tools web app: Google Cloud → OAuth client ID of type "Web application"
   OAUTH_CLIENT_ID: 'PASTE_WEB_CLIENT_ID_HERE.apps.googleusercontent.com',
   // The results sheet ID: the part of its address between /d/ and /edit
@@ -486,7 +486,7 @@ const AUTO_REASON = {
   const got = info.status === 'ok';
   if (got && info.email){
     studentEmail = String(info.email).slice(0, 120); $('studentEmail').value = studentEmail;
-    $('acctBox').classList.remove('hidden'); $('nameBox').classList.add('hidden');
+    $('acctBox').classList.remove('hidden');   // the name is still typed: both go in the report
   }
   let why = '';
   if (!got) why = AUTO_REASON[info.status] || 'unknown';
@@ -573,7 +573,7 @@ if (CONFIG.SIMULATE_HARDWARE){
 }
 let lastResult = null;
 $('startBtn').onclick = async () => {
-  const missing = [...(studentEmail ? [] : [['studentName', 'your name']]), ['serial', 'the serial number']].filter(([k]) => { const bad = $(k).value.trim() === ''; $(k).classList.toggle('invalid', bad); return bad; });
+  const missing = [['studentName', 'your name'], ['serial', 'the serial number']].filter(([k]) => { const bad = $(k).value.trim() === ''; $(k).classList.toggle('invalid', bad); return bad; });
   $('fieldErr').textContent = missing.length ? 'Enter ' + missing.map(m => m[1]).join(' and ') + ' before starting the test.' : '';
   $('fieldErr').classList.toggle('hidden', !missing.length);
   if (missing.length){ $(missing[0][0]).focus(); return; }
@@ -588,8 +588,8 @@ $('startBtn').onclick = async () => {
   const all = cam.pass && mic.pass;
   const line = (cell, r) => { const c = $(cell); c.textContent = ''; c.append(badge(r.pass ? 'PASS' : 'FAIL'), `${r.passed} of ${r.total} checks passed`);
     if (r.notes) c.append(el('div', { className: 'muted', textContent: r.notes })); };
-  const asset = $('asset').value.trim(), serial = $('serial').value.trim().toUpperCase(), studentName = studentEmail ? '' : $('studentName').value.trim().slice(0, 100);
-  $('rName').textContent = studentEmail || studentName; $('rAsset').textContent = asset || '(not entered)'; $('rSerial').textContent = serial;
+  const asset = $('asset').value.trim(), serial = $('serial').value.trim().toUpperCase(), studentName = $('studentName').value.trim().slice(0, 100);
+  $('rName').textContent = studentName + (studentEmail ? ' (' + studentEmail + ')' : ''); $('rAsset').textContent = asset || '(not entered)'; $('rSerial').textContent = serial;
   $('rTime').textContent = new Date().toLocaleString();
   line('rCam', cam); line('rMic', mic);
   $('overall').textContent = all ? 'ALL TESTS PASSED' : 'TEST FAILED';
@@ -850,7 +850,7 @@ function renderResults(){
       const tr = el('tr', { className: 'click', title: 'Manage this Chromebook' });
       const cell = (kids) => { const td = el('td'); kids.forEach(k => td.append(k)); tr.append(td); };
       const score = (v, s, notes) => { const kids = [badge(v), s || '']; if (notes) kids.push(el('div', { className: 'muted', textContent: notes })); return kids; };
-      cell([r[0] || '']); cell([r[11] || r[12] || '—']); cell([r[9] || '—']); cell([r[1] || '—']);
+      cell([r[0] || '']); cell([[r[12], r[11]].filter(Boolean).join(' · ') || '—']); cell([r[9] || '—']); cell([r[1] || '—']);
       cell(score(r[2], r[3], r[4])); cell(score(r[5], r[6], r[7])); cell([badge(r[8])]); cell([r[10] || '']);
       tr.onclick = () => { showTab('manage'); $('findQ').value = r[1] || r[9]; $('findGo').click(); };
       tb.append(tr);
